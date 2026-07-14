@@ -82,54 +82,87 @@ const filteredPlaces = computed(() => {
 
 <style scoped>
 .page {
-  padding: 24px;
+  padding: 28px 32px;
 }
 .page-header {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 22px;
   align-items: center;
-  gap: 18px;
-  margin-bottom: 32px;
+  margin-bottom: 28px;
+  padding: 26px 28px;
+  background: var(--surface);
+  border-radius: 28px;
+  box-shadow: 0 18px 40px rgba(15,23,42,0.06);
 }
 .page-label {
-  color: #0036cc;
+  color: var(--primary);
   font-weight: 700;
+  margin-bottom: 8px;
 }
 .travel-controls {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 14px;
 }
 .travel-controls select,
 .travel-controls input {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #ddd;
   min-width: 220px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text);
 }
 .place-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 24px;
 }
 .place-card {
-  border-radius: 18px;
-  border: 1px solid #ececec;
+  border-radius: 28px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(15,23,42,0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.place-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 50px rgba(15,23,42,0.08);
 }
 .place-image {
-  height: 170px;
-  background: #e8f0ff;
+  height: 190px;
+  background: #eff6ff;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
 }
 .place-body {
-  padding: 18px;
+  padding: 22px;
 }
 .place-body h3 {
   margin: 0 0 10px;
   font-size: 1.1rem;
 }
+.place-body p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
 .tag {
-  margin-top: 12px;
-  color: #666;
+  display: inline-flex;
+  margin-top: 18px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #e8f0ff;
+  color: var(--primary);
+  font-size: 0.88rem;
+}
+@media (max-width: 1024px) {
+  .place-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-header { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .place-grid { grid-template-columns: 1fr; }
 }
 </style>

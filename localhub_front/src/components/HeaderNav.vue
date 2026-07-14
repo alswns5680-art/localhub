@@ -14,27 +14,34 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid #efefef;
-  background: #fff;
+  padding: 18px 32px;
+  background: rgba(255,255,255,0.96);
+  backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
+  box-shadow: 0 10px 30px rgba(15,23,42,0.08);
 }
 .logo {
-  font-weight: 800;
-  font-size: 1.3rem;
-  color: #0036cc;
+  font-weight: 900;
+  font-size: 1.4rem;
+  color: var(--primary);
 }
 nav {
   display: flex;
-  gap: 20px;
+  gap: 14px;
 }
-router-link {
-  color: #333;
-  text-decoration: none;
+nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: #475569;
+  transition: background 0.2s ease, color 0.2s ease;
 }
-router-link:hover {
-  color: #0047ff;
+nav a:hover,
+nav a.router-link-active {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 </style>

@@ -76,28 +76,33 @@ function removePost(id) {
 
 <style scoped>
 .page {
-  padding: 24px;
+  padding: 28px 32px;
 }
 .page-label {
-  color: #0036cc;
+  color: var(--primary);
   font-weight: 700;
 }
 .community-form,
 .community-list {
   margin-bottom: 32px;
-  background: #fff;
-  border-radius: 20px;
-  padding: 24px;
-  border: 1px solid #ececec;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(15,23,42,0.05);
+}
+.community-form h2,
+.community-list h2 {
+  margin-top: 0;
 }
 .field {
   display: grid;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 .field-row {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 18px;
   align-items: flex-end;
 }
 .field.small {
@@ -106,22 +111,31 @@ function removePost(id) {
 input,
 textarea {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #ddd;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  resize: vertical;
 }
 button {
-  padding: 12px 20px;
+  padding: 14px 22px;
+  border-radius: 16px;
   border: none;
-  border-radius: 12px;
   cursor: pointer;
+  font-weight: 700;
+  transition: transform 0.2s ease;
+}
+button:hover {
+  transform: translateY(-1px);
 }
 .primary {
-  background: #0047ff;
-  color: white;
+  background: var(--primary);
+  color: #fff;
 }
 .secondary {
-  background: #f3f3f3;
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid var(--border);
 }
 .community-list ul {
   list-style: none;
@@ -129,11 +143,25 @@ button {
   padding: 0;
 }
 .community-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px;
   align-items: flex-start;
-  padding: 18px 0;
-  border-bottom: 1px solid #f0f0f0;
+  padding: 20px 0;
+  border-bottom: 1px solid #eceff7;
+}
+.community-list strong {
+  display: block;
+  margin-bottom: 8px;
+}
+.community-list p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.75;
+}
+@media (max-width: 700px) {
+  .community-list li {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
