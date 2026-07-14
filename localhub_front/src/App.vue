@@ -1,11 +1,24 @@
-<script setup></script>
+<script setup>
+import HeaderNav from './components/HeaderNav.vue'
+import ChatbotWidget from './components/ChatbotWidget.vue'
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <div id="app">
+    <HeaderNav />
+    <router-view />
+    <ChatbotWidget />
+  </div>
 </template>
 
-<style scoped></style>
+<style>
+#app {
+  min-height: 100vh;
+  background: #f8fafc;
+  color: #1b1b1b;
+}
+body {
+  margin: 0;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+</style>
