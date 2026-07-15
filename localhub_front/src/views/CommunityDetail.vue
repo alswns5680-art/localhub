@@ -24,13 +24,27 @@
 
       <div class="actions" v-if="post">
         <div v-if="!editing">
-          <button class="button primary" @click="onEdit">수정</button>
-          <button class="button secondary" @click="onDelete">삭제</button>
-          <router-link to="/community" class="button">목록으로</router-link>
+          <button class="button primary" @click="openPasswordModal('edit')">수정</button>
+          <button class="button secondary" @click="openPasswordModal('delete')">삭제</button>
+          <button class="button" @click="goList">목록으로</button>
         </div>
         <div v-else>
           <button class="button primary" @click="saveEdit">저장</button>
           <button class="button secondary" @click="cancelEdit">취소</button>
+        </div>
+      </div>
+
+      <!-- Password confirmation modal -->
+      <div v-if="showModal" class="modal-backdrop">
+        <div class="modal">
+          <h3>{{ modalTitle }}</h3>
+          <p v-if="modalDesc" class="modal-desc">{{ modalDesc }}</p>
+          <input type="password" v-model="modalPassword" placeholder="비밀번호를 입력하세요" />
+          <div class="modal-error" v-if="modalError">{{ modalError }}</div>
+          <div class="modal-actions">
+            <button class="button primary" @click="confirmModal">확인</button>
+            <button class="button secondary" @click="closeModal">취소</button>
+          </div>
         </div>
       </div>
     </section>
@@ -57,31 +71,13 @@ const editing = ref(false)
 const editForm = ref({ title: '', body: '', password: '' })
 
 function onDelete() {
-  if (!post.value) return
-  const input = window.prompt('삭제하려면 비밀번호를 입력하세요:')
-  if (input === null) return
-  if (String(input) !== String(post.value.password)) {
-    window.alert('비밀번호가 일치하지 않습니다.')
-    return
-  }
-  const remaining = posts.value.filter((p) => Number(p.id) !== Number(post.value.id))
-  savePosts(remaining)
-  router.push('/community')
+  // opens modal flow
+  openPasswordModal('delete')
 }
 
 function onEdit() {
-  if (!post.value) return
-  const input = window.prompt('수정하려면 비밀번호를 입력하세요:')
-  if (input === null) return
-  if (String(input) !== String(post.value.password)) {
-    window.alert('비밀번호가 일치하지 않습니다.')
-    return
-  }
-  // enter edit mode
-  editForm.value.title = post.value.title
-  editForm.value.body = post.value.body
-  editForm.value.password = post.value.password
-  editing.value = true
+  // opens modal flow
+  openPasswordModal('edit')
 }
 
 function saveEdit() {
@@ -107,6 +103,56 @@ function saveEdit() {
 function cancelEdit() {
   editing.value = false
 }
+
+// Modal state and handlers
+const showModal = ref(false)
+const modalAction = ref('')
+const modalPassword = ref('')
+const modalError = ref('')
+const modalTitle = computed(() => (modalAction.value === 'delete' ? '게시글 삭제' : '게시글 수정'))
+const modalDesc = computed(() => (modalAction.value === 'delete' ? '삭제하려면 비밀번호를 입력하세요.' : '수정을 위해 비밀번호를 입력하세요.'))
+
+function openPasswordModal(action) {
+  modalAction.value = action
+  modalPassword.value = ''
+  modalError.value = ''
+  showModal.value = true
+}
+
+function closeModal() {
+  showModal.value = false
+  modalPassword.value = ''
+  modalError.value = ''
+}
+
+function confirmModal() {
+  if (!post.value) { closeModal(); return }
+  if (String(modalPassword.value) !== String(post.value.password)) {
+    modalError.value = '비밀번호가 일치하지 않습니다.'
+    return
+  }
+  // password correct
+  if (modalAction.value === 'delete') {
+    const remaining = posts.value.filter((p) => Number(p.id) !== Number(post.value.id))
+    savePosts(remaining)
+    closeModal()
+    router.push('/community')
+    return
+  }
+  if (modalAction.value === 'edit') {
+    // enter edit mode
+    editForm.value.title = post.value.title
+    editForm.value.body = post.value.body
+    editForm.value.password = post.value.password
+    editing.value = true
+    closeModal()
+    return
+  }
+}
+
+function goList() {
+  router.push('/community')
+}
 </script>
 
 <style scoped>
@@ -119,4 +165,27 @@ function cancelEdit() {
 .primary { background:var(--primary); color:#fff; padding:10px 14px; border-radius:10px }
 .secondary { background:#f8fafc; color:#334155; border:1px solid var(--border); padding:10px 14px; border-radius:10px }
 .button { padding:10px 14px; border-radius:10px }
+
+/* Modal styles */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(2,6,23,0.45);
+  z-index: 60;
+}
+.modal {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  padding: 22px;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(2,6,23,0.25);
+}
+.modal h3 { margin: 0 0 8px 0 }
+.modal-desc { color: var(--muted); margin-bottom: 12px }
+.modal input { width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border); margin-bottom:8px }
+.modal-error { color: #b91c1c; margin-bottom:8px }
+.modal-actions { display:flex; gap:12px; justify-content:flex-end }
 </style>
