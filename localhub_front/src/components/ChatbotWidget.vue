@@ -1,6 +1,8 @@
 <template>
   <div class="chatbot-widget">
-    <button class="chatbot-button" @click="open = !open">갈맹이</button>
+    <button class="chatbot-button" @click="open = !open" aria-label="챗봇 열기">
+      <img src="/chatbot-avatar.png" alt="갈맹이" class="chatbot-button-img" />
+    </button>
     <div class="chatbot-panel" v-if="open">
       <header>
         <div class="header-left">
@@ -97,14 +99,29 @@ async function sendMessage() {
 .chatbot-button {
   width: 64px;
   height: 64px;
+  padding: 0;
   border-radius: 50%;
-  border: none;
-  background: var(--primary);
-  color: #fff;
-  font-weight: 700;
+  border: 3px solid rgba(0,0,0,0.08); /* stronger separation */
+  background: #fff; /* white background to separate from page */
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.12); /* base shadow */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 220ms cubic-bezier(.2,.9,.2,1), box-shadow 220ms ease, border-color 180ms ease;
 }
+.chatbot-button-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 50%;
+}
+
+.chatbot-button:focus { outline: none }
+.chatbot-button:focus-visible { box-shadow: 0 12px 30px rgba(0,0,0,0.16), 0 0 0 6px rgba(59,130,246,0.12) }
+.chatbot-button:hover { transform: translateY(-6px) scale(1.03); box-shadow: 0 18px 40px rgba(0,0,0,0.18); border-color: rgba(0,0,0,0.12) }
 .chatbot-panel {
   position: absolute;
   right: 0;

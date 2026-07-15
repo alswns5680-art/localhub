@@ -6,48 +6,52 @@
         <h1>익명 게시판</h1>
       </div>
       <div class="header-controls">
-        <input
-          v-model="search"
-          class="search-input"
-          placeholder="게시물 검색 (제목/내용)"
-        />
+        <input v-model="search" class="search-input" placeholder="게시물 검색 (제목/내용)" />
+        <select v-model="sortOption" class="select-sort" aria-label="정렬">
+          <option value="new">최신순</option>
+          <option value="views">조회순</option>
+        </select>
         <router-link to="/community/new" class="button primary">글쓰기</router-link>
       </div>
     </section>
 
-    <section class="community-list forum-style">
-      <div class="forum-table">
-        <div class="forum-row forum-head">
-          <div class="col-no">No.</div>
-          <div class="col-title">제목</div>
-          <div class="col-author">작성자</div>
-          <div class="col-views">조회</div>
-          <div class="col-comments">댓글</div>
-          <div class="col-date">작성일</div>
-        </div>
-        <div
-          v-for="(post, idx) in filteredPosts"
-          :key="post.id"
-          class="forum-row forum-item"
-          @click="goDetail(post.id)"
-        >
-            <div class="col-no">{{ filteredPosts.length - idx }}</div>
-          <div class="col-title">
-            <strong class="title-text">{{ post.title }}</strong>
-            <div class="title-excerpt">{{ post.body }}</div>
+    <section class="community-list clean-list">
+      <ul>
+        <li v-if="!filteredPosts || !filteredPosts.length" class="empty">게시물이 없습니다.</li>
+        <li v-for="(post, idx) in pagedPosts" :key="post.id" class="post-item">
+          <div class="post-main" @click="goDetail(post.id)">
+            <div class="post-index">{{ totalCount - (page - 1) * pageSize - idx }}</div>
+            <div class="post-content">
+              <strong class="post-title" v-html="highlight(post.title)"></strong>
+              <p class="post-excerpt" v-html="highlight(truncate(post.body, 140))"></p>
+            </div>
           </div>
-          <div class="col-author">{{ post.author || '익명' }}</div>
-          <div class="col-views">{{ post.views || 0 }}</div>
-          <div class="col-comments">{{ (post.comments || []).length }}</div>
-          <div class="col-date">{{ post.date }}</div>
-        </div>
+          <div class="post-meta">
+            <div class="meta-top">
+              <span class="author">{{ post.author || '익명' }}</span>
+              <span class="date">{{ post.date }}</span>
+            </div>
+            <div class="meta-bottom">
+              <span class="views">조회 {{ post.views || 0 }}</span>
+              <span class="comments">댓글 {{ (post.comments || []).length }}</span>
+              <button class="btn-delete" @click.stop="removePost(post.id)">삭제</button>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <section class="pager" v-if="pageCount > 1">
+      <div class="pager-controls">
+        <button :disabled="page<=1" @click="page--">이전</button>
+        <span>{{ page }} / {{ pageCount }}</span>
+        <button :disabled="page>=pageCount" @click="page++">다음</button>
       </div>
     </section>
   </main>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const storedPosts = localStorage.getItem('localhub_posts')
@@ -55,6 +59,11 @@ const posts = ref(storedPosts ? JSON.parse(storedPosts) : null)
 
 function savePosts() {
   localStorage.setItem('localhub_posts', JSON.stringify(posts.value))
+}
+
+// notify other parts of the app that posts changed
+function notifyPostsUpdated() {
+  try { window.dispatchEvent(new Event('localhub_posts_updated')) } catch (e) {}
 }
 
 // Initialize dummy data when there are no saved posts
@@ -107,6 +116,7 @@ function removePost(id) {
   }
   posts.value = posts.value.filter((p) => p.id !== id)
   savePosts()
+  notifyPostsUpdated()
 }
 
 const router = useRouter()
@@ -115,153 +125,126 @@ function goDetail(id) {
 }
 
 const search = ref('')
+const sortOption = ref('new')
+const page = ref(1)
+const pageSize = ref(6)
+
+const normalizedList = computed(() => posts.value || [])
+
 const filteredPosts = computed(() => {
   const q = String(search.value || '').trim().toLowerCase()
-  if (!q) return posts.value
-  return (posts.value || []).filter((p) => {
+  if (!q) return normalizedList.value
+  return normalizedList.value.filter((p) => {
     return (
       String(p.title || '').toLowerCase().includes(q) ||
       String(p.body || '').toLowerCase().includes(q)
     )
   })
 })
+
+const sortedPosts = computed(() => {
+  const list = [...(filteredPosts.value || [])]
+  if (sortOption.value === 'views') {
+    return list.sort((a, b) => (b.views || 0) - (a.views || 0))
+  }
+  return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+})
+
+const totalCount = computed(() => sortedPosts.value.length)
+const pageCount = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize.value)))
+
+const pagedPosts = computed(() => {
+  const p = Math.max(1, Math.min(page.value, pageCount.value))
+  const start = (p - 1) * pageSize.value
+  return sortedPosts.value.slice(start, start + pageSize.value)
+})
+
+// keep page in range when data changes
+watch([totalCount, pageSize, search, sortOption], () => {
+  page.value = 1
+})
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function highlight(text) {
+  const q = String(search.value || '').trim()
+  if (!q) return escapeHtml(text)
+  const re = new RegExp(`(${q.replace(/[-\\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'ig')
+  return escapeHtml(text).replace(re, '<mark>$1</mark>')
+}
+
+function truncate(text, n = 140) {
+  if (!text) return ''
+  return text.length > n ? text.slice(0, n).trim() + '…' : text
+}
 </script>
 
 <style scoped>
-.page {
-  padding: 28px 32px;
-}
-.page-label {
-  color: var(--primary);
-  font-weight: 700;
-}
-.community-form,
-.community-list {
-  margin-bottom: 32px;
-  padding: 28px;
-  border-radius: 28px;
-  background: var(--surface);
-  box-shadow: 0 18px 40px rgba(15,23,42,0.05);
-}
-.community-form h2,
-.community-list h2 {
-  margin-top: 0;
-}
-.field {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 22px;
-}
-.field-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  align-items: flex-end;
-}
-.field.small {
-  flex: 1;
-}
-input,
-textarea {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background: var(--surface-strong);
-  resize: vertical;
-}
-button {
-  padding: 14px 22px;
-  border-radius: 16px;
-  border: none;
-  cursor: pointer;
-  font-weight: 700;
-  transition: transform 0.2s ease;
-}
-button:hover {
-  transform: translateY(-1px);
-}
-.primary {
-  background: var(--primary);
-  color: #fff;
-}
-.secondary {
-  background: #f8fafc;
-  color: #334155;
-  border: 1px solid var(--border);
-}
-.community-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.community-list li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 18px;
-  align-items: flex-start;
-  padding: 20px 0;
-  border-bottom: 1px solid #eceff7;
-}
-.community-list li.post-item { cursor: pointer; }
-.community-list li.post-item:hover { background: var(--surface-strong); }
-.community-list strong {
-  display: block;
-  margin-bottom: 8px;
-}
-.community-list p {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.75;
-}
-@media (max-width: 700px) {
-  .community-list li {
-    grid-template-columns: 1fr;
-  }
-}
-<style scoped>
-.page {
-  padding: 28px 32px;
-}
-.page-label {
-  color: var(--primary);
-  font-weight: 700;
-}
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-  margin-bottom: 18px;
-}
-.header-left h1 { margin: 4px 0 0 0 }
+.page { padding: 28px 32px; }
+.page-label { color: var(--primary); font-weight: 700; }
+.page-header { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-bottom:18px }
+.header-left h1 { margin:4px 0 0 }
 .header-controls { display:flex; gap:12px; align-items:center }
-.search-input { padding:10px 12px; border-radius:12px; border:1px solid var(--border); width:220px; background:var(--surface-strong) }
+.search-input { padding:10px 12px; border-radius:12px; border:1px solid var(--border); width:240px; background:var(--surface-strong) }
+/* Sort select (rounded with custom chevron) */
+.select-sort {
+  padding:10px 12px 10px 12px;
+  padding-right:40px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background: var(--surface-strong);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* Header write button styling */
+.header-controls .button.primary {
+  padding:10px 16px;
+  border-radius:999px;
+  background: linear-gradient(90deg, var(--primary), #ff8a6a);
+  color:#fff;
+  border: none;
+  box-shadow: 0 10px 30px rgba(255,107,72,0.12);
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-weight:600;
+}
 
 .community-list { margin-top: 8px; }
-.forum-table { border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--surface) }
-.forum-row { display:grid; grid-template-columns: 48px 1fr 120px 72px 72px 120px; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border) }
-.forum-head { background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); font-weight:700; color:var(--muted) }
-.forum-item { cursor:pointer }
-.forum-item:hover { background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)) }
-.col-no { text-align:center; color:var(--muted); width:48px; max-width:48px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.col-title .title-text { display:block }
-.title-excerpt { color:var(--muted); font-size:0.92rem; margin-top:6px; max-height:36px; overflow:hidden }
-.col-author, .col-views, .col-comments, .col-date { text-align:center; color:var(--muted); font-size:0.92rem }
+.clean-list ul { list-style: none; margin: 0; padding: 0; }
+.clean-list .empty { padding: 40px; text-align: center; color: var(--muted); }
+.clean-list .post-item { display:flex; justify-content:space-between; gap:16px; padding:14px 16px; align-items:flex-start; border-bottom:1px solid var(--border); background: transparent }
+.post-main { display:flex; gap:12px; align-items:flex-start; cursor:pointer; flex:1 }
+.post-index { width:48px; min-width:48px; text-align:center; color:var(--muted); font-weight:700 }
+.post-content { flex:1 }
+.post-title { display:block; margin:0 0 6px; font-size:1.02rem }
+.post-excerpt { margin:0; color:var(--muted); max-height:40px; overflow:hidden; text-overflow:ellipsis }
+.post-meta { width:220px; display:flex; flex-direction:column; gap:8px; align-items:flex-end }
+.meta-top { color:var(--muted); font-size:0.9rem }
+.meta-top .author { margin-right:8px }
+.meta-bottom { color:var(--muted); font-size:0.9rem; display:flex; gap:10px; align-items:center }
+.btn-delete { background:transparent; border:1px solid var(--border); padding:6px 8px; border-radius:8px; cursor:pointer }
 
-.field { display:grid; gap:12px; margin-bottom:22px }
-.field-row { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end }
-.field.small { flex:1 }
-input, textarea { width:100%; padding:14px 16px; border-radius:16px; border:1px solid var(--border); background:var(--surface-strong); resize:vertical }
-button { padding:12px 18px; border-radius:12px; border:none; cursor:pointer; font-weight:700; transition: transform 0.16s ease }
-button:hover { transform: translateY(-1px) }
-.primary { background:var(--primary); color:#fff }
-.secondary { background:#fff; color:var(--muted); border:1px solid var(--border) }
+button, .button { cursor:pointer }
 
-@media (max-width: 700px) {
-  .page { padding: 20px }
-  .search-input { width: 140px }
-  .forum-row { grid-template-columns: 56px 1fr 90px 60px 60px 90px; padding:10px }
-  .card-content { flex-direction: column; gap:8px }
+@media (max-width: 800px) {
+  .post-meta { width:140px; align-items:flex-start }
+  .search-input { width:160px }
+}
+
+@media (max-width: 520px) {
+  .page { padding:18px }
+  .clean-list .post-item { flex-direction:column; align-items:stretch }
+  .post-meta { width:100%; display:flex; justify-content:space-between }
 }
 </style>

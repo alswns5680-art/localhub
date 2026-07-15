@@ -56,19 +56,20 @@ function createPost() {
   }
   posts.unshift(newPost)
   savePostsArray(posts)
+  try { window.dispatchEvent(new Event('localhub_posts_updated')) } catch(e) {}
   // navigate back to community list
   router.push('/community')
 }
 </script>
 
 <style scoped>
-.page { padding: 28px 32px; }
-.page-label { color: var(--primary); font-weight: 700; }
-.community-form { margin-top: 18px; padding: 28px; border-radius: 16px; background: var(--surface); }
-.field { display: grid; gap: 12px; margin-bottom: 18px; }
-.field-row { display:flex; gap:18px; align-items:flex-end; }
-.field.small { flex:1; }
-input, textarea { width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--border); background:var(--surface-strong); }
-.primary { background:var(--primary); color:#fff; padding:12px 18px; border-radius:12px; font-weight:700; }
-.secondary { background:#f8fafc; color:#334155; border:1px solid var(--border); padding:12px 18px; border-radius:12px; }
+.page { padding: 28px 32px }
+.page-label { color: var(--primary); font-weight:700 }
+.community-form { margin-top:18px; padding:20px; border-radius:12px; background:var(--surface); border:1px solid var(--border) }
+.field { display:grid; gap:12px; margin-bottom:12px }
+.field-row { display:flex; gap:12px; align-items:flex-end }
+.field.small { flex:1 }
+input, textarea { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--border); background:var(--surface-strong) }
+.primary { background:var(--primary); color:#fff; padding:10px 14px; border-radius:10px; font-weight:700 }
+.secondary { background:#fff; color:var(--muted); border:1px solid var(--border); padding:10px 14px; border-radius:10px }
 </style>
