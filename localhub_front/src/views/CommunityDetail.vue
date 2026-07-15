@@ -10,29 +10,50 @@
     <section class="detail-card">
       <template v-if="post">
         <div v-if="!editing">
-          <h2>{{ post.title }}</h2>
-          <p class="meta">작성일: {{ post.date }}</p>
-          <div class="body">{{ post.body }}</div>
+          <div class="post-header">
+            <h2 class="post-title">{{ post.title }}</h2>
+            <div class="post-meta-row">
+              <span class="meta-item">작성자: {{ post.author || '익명' }}</span>
+              <span class="meta-item">작성일: {{ post.date }}</span>
+              <span class="meta-item">조회: {{ post.views || 0 }}</span>
+              <span class="meta-item">댓글: {{ (post.comments || []).length }}</span>
+            </div>
+          </div>
+
+          <div class="post-body">
+            <div class="body">{{ post.body }}</div>
+          </div>
+
+          <div class="actions" >
+            <button class="button primary" @click="openPasswordModal('edit')">수정</button>
+            <button class="button secondary" @click="openPasswordModal('delete')">삭제</button>
+            <button class="button" @click="goList">목록으로</button>
+          </div>
+
+          <div class="comments-section">
+            <h3>댓글 ({{ (post.comments||[]).length }})</h3>
+            <ul class="comments-list">
+              <li v-for="c in post.comments || []" :key="c.id" class="comment-item">
+                <div class="comment-body">{{ c.body }}</div>
+                <div class="comment-meta">{{ c.date }}</div>
+              </li>
+              <li v-if="!(post.comments || []).length" class="comment-empty">댓글이 없습니다.</li>
+            </ul>
+
+            <div class="comment-form">
+              <textarea v-model="newComment" rows="3" placeholder="댓글을 입력하세요"></textarea>
+              <div class="comment-actions"><button class="button primary" @click="addComment">등록</button></div>
+            </div>
+          </div>
         </div>
         <div v-else>
           <div class="field"><label>제목</label><input v-model="editForm.title" /></div>
           <div class="field"><label>내용</label><textarea v-model="editForm.body" rows="6"></textarea></div>
           <div class="field small"><label>비밀번호</label><input v-model="editForm.password" /></div>
+          <div class="actions"><button class="button primary" @click="saveEdit">저장</button><button class="button secondary" @click="cancelEdit">취소</button></div>
         </div>
       </template>
       <div v-else>게시글을 찾을 수 없습니다.</div>
-
-      <div class="actions" v-if="post">
-        <div v-if="!editing">
-          <button class="button primary" @click="openPasswordModal('edit')">수정</button>
-          <button class="button secondary" @click="openPasswordModal('delete')">삭제</button>
-          <button class="button" @click="goList">목록으로</button>
-        </div>
-        <div v-else>
-          <button class="button primary" @click="saveEdit">저장</button>
-          <button class="button secondary" @click="cancelEdit">취소</button>
-        </div>
-      </div>
 
       <!-- Password confirmation modal -->
       <div v-if="showModal" class="modal-backdrop">
@@ -52,7 +73,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -153,18 +174,61 @@ function confirmModal() {
 function goList() {
   router.push('/community')
 }
+
+// increment view count when opened
+onMounted(() => {
+  if (!post.value) return
+  posts.value = posts.value.map((p) => {
+    if (Number(p.id) === Number(post.value.id)) {
+      return { ...p, views: (p.views || 0) + 1 }
+    }
+    return p
+  })
+  savePosts(posts.value)
+})
+
+// Comments
+const newComment = ref('')
+function addComment() {
+  if (!newComment.value || !post.value) return
+  const comment = { id: Date.now(), body: newComment.value, date: new Date().toISOString().slice(0,10) }
+  posts.value = posts.value.map((p) => {
+    if (Number(p.id) === Number(post.value.id)) {
+      const next = { ...p, comments: [...(p.comments||[]), comment] }
+      return next
+    }
+    return p
+  })
+  savePosts(posts.value)
+  newComment.value = ''
+}
 </script>
 
 <style scoped>
 .page { padding: 28px 32px; }
 .page-label { color: var(--primary); font-weight:700 }
-.detail-card { margin-top:18px; padding:28px; border-radius:18px; background:var(--surface); }
-.meta { color:var(--muted); margin-bottom:12px }
+.detail-card { margin-top:18px; padding:0; border-radius:8px; }
+.post-header { background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:18px 20px; border-radius:8px 8px 0 0; border:1px solid var(--border); box-shadow: 0 6px 20px rgba(2,6,23,0.04) }
+.post-title { margin:0 0 8px 0 }
+.post-meta-row { display:flex; gap:12px; color:var(--muted); font-size:0.95rem }
+.post-meta-row .meta-item { padding-right:12px; border-right:1px solid rgba(0,0,0,0.04) }
+.post-meta-row .meta-item:last-child { border-right: none }
+.post-body { padding:22px; background:var(--surface); border-radius:0 0 8px 8px; border-left:1px solid var(--border); border-right:1px solid var(--border); border-bottom:1px solid var(--border); box-shadow: 0 10px 30px rgba(2,6,23,0.03) }
 .body { white-space:pre-wrap; line-height:1.8 }
-.actions { display:flex; gap:12px; margin-top:18px }
-.primary { background:var(--primary); color:#fff; padding:10px 14px; border-radius:10px }
-.secondary { background:#f8fafc; color:#334155; border:1px solid var(--border); padding:10px 14px; border-radius:10px }
-.button { padding:10px 14px; border-radius:10px }
+.actions { display:flex; gap:12px; margin-top:12px }
+.primary { background:var(--primary); color:#fff; padding:10px 14px; border-radius:8px }
+.secondary { background:#fff; color:#334155; border:1px solid var(--border); padding:10px 14px; border-radius:8px }
+.button { padding:10px 14px; border-radius:8px }
+
+.comments-section { margin-top:18px }
+.comments-list { list-style:none; margin:12px 0 0 0; padding:0; display:grid; gap:10px }
+.comment-item { padding:12px 14px; background: #fff; border-radius:8px; border:1px solid var(--border); position:relative }
+.comment-item::before { content: ''; position:absolute; left:8px; top:12px; bottom:12px; width:4px; border-radius:4px; background:var(--primary-soft) }
+.comment-body { color:var(--text); margin-bottom:6px; margin-left:14px }
+.comment-meta { color:var(--muted); font-size:0.85rem; margin-left:14px }
+.comment-empty { color:var(--muted); padding:12px }
+.comment-form textarea { width:100%; padding:12px; border-radius:8px; border:1px solid var(--border); resize:vertical }
+.comment-actions { margin-top:8px; display:flex; justify-content:flex-end }
 
 /* Modal styles */
 .modal-backdrop {

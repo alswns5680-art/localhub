@@ -1,34 +1,53 @@
 <template>
   <main class="page community-page">
     <section class="page-header">
-      <div>
+      <div class="header-left">
         <p class="page-label">커뮤니티</p>
         <h1>익명 게시판</h1>
       </div>
-    </section>
-
-    <section class="community-actions">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
-        <h2>게시글 목록</h2>
+      <div class="header-controls">
+        <input
+          v-model="search"
+          class="search-input"
+          placeholder="게시물 검색 (제목/내용)"
+        />
         <router-link to="/community/new" class="button primary">글쓰기</router-link>
       </div>
     </section>
 
-    <section class="community-list">
-      <ul>
-        <li v-for="post in posts" :key="post.id" class="post-item" @click="goDetail(post.id)">
-          <div>
-            <strong class="post-title">{{ post.title }}</strong>
-            <p>{{ post.body }}</p>
+    <section class="community-list forum-style">
+      <div class="forum-table">
+        <div class="forum-row forum-head">
+          <div class="col-no">No.</div>
+          <div class="col-title">제목</div>
+          <div class="col-author">작성자</div>
+          <div class="col-views">조회</div>
+          <div class="col-comments">댓글</div>
+          <div class="col-date">작성일</div>
+        </div>
+        <div
+          v-for="(post, idx) in filteredPosts"
+          :key="post.id"
+          class="forum-row forum-item"
+          @click="goDetail(post.id)"
+        >
+            <div class="col-no">{{ filteredPosts.length - idx }}</div>
+          <div class="col-title">
+            <strong class="title-text">{{ post.title }}</strong>
+            <div class="title-excerpt">{{ post.body }}</div>
           </div>
-        </li>
-      </ul>
+          <div class="col-author">{{ post.author || '익명' }}</div>
+          <div class="col-views">{{ post.views || 0 }}</div>
+          <div class="col-comments">{{ (post.comments || []).length }}</div>
+          <div class="col-date">{{ post.date }}</div>
+        </div>
+      </div>
     </section>
   </main>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 const storedPosts = localStorage.getItem('localhub_posts')
@@ -46,6 +65,11 @@ if (!posts.value) {
       title: '부산 맛집 추천해주세요',
       body: '해운대 근처 국밥 잘하는 곳 아시는 분?',
       password: '1111',
+      author: '익명',
+      views: 12,
+      comments: [
+        { id: 1, body: '저는 ~~가 맛있어요', date: '2026-07-10' },
+      ],
       date: '2026-07-10',
     },
     {
@@ -53,6 +77,9 @@ if (!posts.value) {
       title: '주말 나들이 코스',
       body: '날씨 좋은 주말에 가기 좋은 코스 추천해요.',
       password: '2222',
+      author: '익명',
+      views: 8,
+      comments: [],
       date: '2026-07-12',
     },
     {
@@ -60,6 +87,9 @@ if (!posts.value) {
       title: '영도 다리 야경',
       body: '영도 다리 근처 사진 스팟 공유합니다.',
       password: '3333',
+      author: '사진러',
+      views: 21,
+      comments: [{ id: 1, body: '멋지네요!', date: '2026-07-13' }],
       date: '2026-07-13',
     },
   ]
@@ -83,6 +113,18 @@ const router = useRouter()
 function goDetail(id) {
   router.push(`/community/${id}`)
 }
+
+const search = ref('')
+const filteredPosts = computed(() => {
+  const q = String(search.value || '').trim().toLowerCase()
+  if (!q) return posts.value
+  return (posts.value || []).filter((p) => {
+    return (
+      String(p.title || '').toLowerCase().includes(q) ||
+      String(p.body || '').toLowerCase().includes(q)
+    )
+  })
+})
 </script>
 
 <style scoped>
@@ -176,5 +218,50 @@ button:hover {
   .community-list li {
     grid-template-columns: 1fr;
   }
+}
+<style scoped>
+.page {
+  padding: 28px 32px;
+}
+.page-label {
+  color: var(--primary);
+  font-weight: 700;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.header-left h1 { margin: 4px 0 0 0 }
+.header-controls { display:flex; gap:12px; align-items:center }
+.search-input { padding:10px 12px; border-radius:12px; border:1px solid var(--border); width:220px; background:var(--surface-strong) }
+
+.community-list { margin-top: 8px; }
+.forum-table { border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--surface) }
+.forum-row { display:grid; grid-template-columns: 48px 1fr 120px 72px 72px 120px; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border) }
+.forum-head { background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); font-weight:700; color:var(--muted) }
+.forum-item { cursor:pointer }
+.forum-item:hover { background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)) }
+.col-no { text-align:center; color:var(--muted); width:48px; max-width:48px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.col-title .title-text { display:block }
+.title-excerpt { color:var(--muted); font-size:0.92rem; margin-top:6px; max-height:36px; overflow:hidden }
+.col-author, .col-views, .col-comments, .col-date { text-align:center; color:var(--muted); font-size:0.92rem }
+
+.field { display:grid; gap:12px; margin-bottom:22px }
+.field-row { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end }
+.field.small { flex:1 }
+input, textarea { width:100%; padding:14px 16px; border-radius:16px; border:1px solid var(--border); background:var(--surface-strong); resize:vertical }
+button { padding:12px 18px; border-radius:12px; border:none; cursor:pointer; font-weight:700; transition: transform 0.16s ease }
+button:hover { transform: translateY(-1px) }
+.primary { background:var(--primary); color:#fff }
+.secondary { background:#fff; color:var(--muted); border:1px solid var(--border) }
+
+@media (max-width: 700px) {
+  .page { padding: 20px }
+  .search-input { width: 140px }
+  .forum-row { grid-template-columns: 56px 1fr 90px 60px 60px 90px; padding:10px }
+  .card-content { flex-direction: column; gap:8px }
 }
 </style>
