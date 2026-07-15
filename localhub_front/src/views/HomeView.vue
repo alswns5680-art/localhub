@@ -87,10 +87,20 @@
         <h3>커뮤니티 최신 글</h3>
         <router-link to="/community" class="link">더보기</router-link>
       </div>
-      <ul>
-        <li v-for="post in communityPosts" :key="post.id">
-          <strong>{{ post.title }}</strong>
-          <span>{{ post.date }}</span>
+      <ul class="community-cards">
+        <li v-for="post in communityPosts" :key="post.id" class="community-card" @click.prevent="goDetail(post.id)">
+          <div class="card-left">
+            <div class="thumb">{{ (post.author||'익명').slice(0,1) }}</div>
+          </div>
+          <div class="card-body">
+            <strong class="card-title">{{ post.title }}</strong>
+            <p class="card-excerpt">{{ post.body ? (post.body.length>80? post.body.slice(0,80)+'…': post.body) : '' }}</p>
+            <div class="card-meta">
+              <span class="date">{{ post.date }}</span>
+              <span class="comments">댓글 {{ (post.comments||[]).length }}</span>
+              <span class="likes">♥ {{ post.likes || 0 }}</span>
+            </div>
+          </div>
         </li>
       </ul>
     </section>
@@ -99,6 +109,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useTourData } from '@/composables/useTourData'
 
 const { categoryList, courseItems } = useTourData()
@@ -163,10 +174,33 @@ const currentCourse = computed(() => {
   return courseItems[0]
 })
 
-const communityPosts = [
-  { id: 1, title: '부산 맛집 추천해주세요', date: '2026-07-14' },
-  { id: 2, title: '해운대 근처 볼거리 질문', date: '2026-07-13' },
-]
+const communityPosts = ref([])
+const router = useRouter()
+
+function goDetail(id) {
+  if (!id) return
+  router.push(`/community/${id}`)
+}
+
+function loadCommunityPosts() {
+  try {
+    const raw = localStorage.getItem('localhub_posts')
+    const arr = raw ? JSON.parse(raw) : []
+    // sort by date desc and take latest 3
+    communityPosts.value = (arr || []).slice().sort((a,b) => (b.date||'').localeCompare(a.date||'')).slice(0,3)
+  } catch (e) {
+    communityPosts.value = []
+  }
+}
+
+onMounted(() => {
+  loadCommunityPosts()
+  window.addEventListener('localhub_posts_updated', loadCommunityPosts)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('localhub_posts_updated', loadCommunityPosts)
+})
 
 // 자동 슬라이드 설정
 // watch courseItems and initialize sampling once data is available
@@ -474,25 +508,15 @@ onUnmounted(() => {
   transform: translateY(-4px);
   box-shadow: 0 28px 60px rgba(2,6,23,0.16);
 }
-.community-preview ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.community-preview li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 0;
-  border-bottom: 1px solid #eceff7;
-}
-.community-preview strong {
-  display: block;
-}
-.community-preview span {
-  color: var(--muted);
-}
+.community-preview ul { list-style: none; margin: 0; padding: 0 }
+.community-cards { list-style:none; margin:0; padding:0; display:grid; gap:10px }
+.community-card { display:flex; gap:12px; align-items:flex-start; padding:10px; border-radius:10px; background:var(--surface-strong); cursor:pointer }
+.card-left .thumb { width:54px; height:54px; border-radius:10px; background:var(--primary); color:#fff; display:grid; place-items:center; font-weight:700 }
+.card-body .card-title { display:block; margin-bottom:6px }
+.card-excerpt { margin:0 0 8px; color:var(--muted); font-size:0.95rem }
+.card-meta { display:flex; gap:12px; color:var(--muted); font-size:0.9rem }
+.community-preview strong { display: block }
+.community-preview span { color: var(--muted) }
 @media (max-width: 960px) {
   .hero-section { grid-template-columns: 1fr; }
   .category-grid, .preview-grid { grid-template-columns: 1fr 1fr; }
