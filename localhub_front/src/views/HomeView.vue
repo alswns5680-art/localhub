@@ -31,7 +31,14 @@
       </div>
       <div class="preview-grid">
         <div class="preview-card" v-for="item in popularPlaces" :key="item.contentid">
-          <div class="preview-image">이미지</div>
+          <div class="preview-image">
+            <img
+              v-if="item.firstimage || item.firstimage2"
+              :src="item.firstimage || item.firstimage2"
+              :alt="item.title"
+            />
+            <div v-else class="image-placeholder">이미지 없음</div>
+          </div>
           <div class="preview-info">
             <h4>{{ item.title }}</h4>
             <p>{{ item.cat2 }}</p>
@@ -56,22 +63,12 @@
 </template>
 
 <script setup>
-const categories = [
-  { id: '12', label: '관광지' },
-  { id: '14', label: '문화시설' },
-  { id: '15', label: '축제/공연' },
-  { id: '32', label: '숙박' },
-  { id: '38', label: '쇼핑' },
-  { id: '28', label: '레포츠' },
-  { id: '39', label: '음식점' },
-  { id: '25', label: '여행코스' },
-]
+import { useTourData } from '@/composables/useTourData'
 
-const popularPlaces = [
-  { contentid: '2610457', title: '부산의 가을은 영화로 들썩인다', cat2: '여행코스' },
-  { contentid: '2605959', title: '열정, 젊음, 시원함이 있는 밤바다 여행', cat2: '여행코스' },
-  { contentid: '2037531', title: '지하철 타고 돌아보는 부산 시간여행', cat2: '여행코스' },
-]
+const { categoryList, courseRecommendations } = useTourData()
+
+const categories = categoryList
+const popularPlaces = courseRecommendations
 
 const communityPosts = [
   { id: 1, title: '부산 맛집 추천해주세요', date: '2026-07-14' },
@@ -179,6 +176,20 @@ const communityPosts = [
   display: grid;
   place-items: center;
   color: #94a3b8;
+}
+.preview-image img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  display: block;
+}
+.image-placeholder {
+  width: 100%;
+  height: 180px;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
+  background: #eef4ff;
 }
 .preview-info {
   padding: 22px;

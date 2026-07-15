@@ -25,14 +25,16 @@ body {
 
 <style>
 :root {
-  --bg: #f3f6ff;
+  /* Palette adapted to the onna logo: warm coral + soft teal accents */
+  --bg: #fffaf8; /* very light warm background */
   --surface: #ffffff;
-  --surface-strong: #f8fbff;
+  --surface-strong: #fff6f2; /* subtle warm surface */
   --text: #1f2937;
-  --muted: #64748b;
-  --primary: #0047ff;
-  --primary-soft: #e8efff;
-  --border: #e2e8f0;
+  --muted: #6b7280;
+  --primary: #ff6b48; /* warm coral for primary actions */
+  --accent: #4fc0dd; /* soft teal for accents */
+  --primary-soft: #fff3ef; /* light coral tint */
+  --border: #fde6df; /* very light warm border */
   --radius: 22px;
 }
 * {

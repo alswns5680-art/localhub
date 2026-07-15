@@ -1,6 +1,14 @@
 <template>
   <header class="site-header">
-    <div class="logo">LocalHub</div>
+    <div class="logo">
+      <a href="/" class="logo-link">
+        <img src="/onna.png" alt="온나 로고" class="logo-image" />
+        <div class="logo-texts">
+          <div class="site-name">온나</div>
+          <div class="site-slogan">진짜 나를 ON 하는 시간, 부산으로 온나.</div>
+        </div>
+      </a>
+    </div>
     <nav>
       <router-link to="/">홈</router-link>
       <router-link to="/travel">여행 정보</router-link>
@@ -23,9 +31,33 @@
   box-shadow: 0 10px 30px rgba(15,23,42,0.08);
 }
 .logo {
+  display: flex;
+  align-items: center;
+}
+.logo-link {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-decoration: none;
+}
+.logo-image {
+  width: 120px;
+  height: auto;
+  display: block;
+}
+.logo-texts {
+  display: flex;
+  flex-direction: column;
+}
+.site-name {
   font-weight: 900;
-  font-size: 1.4rem;
+  font-size: 1.2rem;
   color: var(--primary);
+}
+.site-slogan {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1;
 }
 nav {
   display: flex;

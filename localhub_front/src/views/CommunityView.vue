@@ -7,36 +7,20 @@
       </div>
     </section>
 
-    <section class="community-form">
-      <h2>새 글 작성</h2>
-      <form @submit.prevent="createPost">
-        <div class="field">
-          <label>제목</label>
-          <input v-model="form.title" type="text" required />
-        </div>
-        <div class="field">
-          <label>내용</label>
-          <textarea v-model="form.body" rows="4" required></textarea>
-        </div>
-        <div class="field-row">
-          <div class="field small">
-            <label>비밀번호</label>
-            <input v-model="form.password" type="password" required />
-          </div>
-          <button type="submit" class="button primary">등록</button>
-        </div>
-      </form>
+    <section class="community-actions">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
+        <h2>게시글 목록</h2>
+        <router-link to="/community/new" class="button primary">글쓰기</router-link>
+      </div>
     </section>
 
     <section class="community-list">
-      <h2>게시글 목록</h2>
       <ul>
-        <li v-for="post in posts" :key="post.id">
+        <li v-for="post in posts" :key="post.id" class="post-item" @click="goDetail(post.id)">
           <div>
-            <strong>{{ post.title }}</strong>
+            <strong class="post-title">{{ post.title }}</strong>
             <p>{{ post.body }}</p>
           </div>
-          <button class="button secondary" @click="removePost(post.id)">삭제</button>
         </li>
       </ul>
     </section>
@@ -44,33 +28,60 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 const storedPosts = localStorage.getItem('localhub_posts')
-const posts = ref(storedPosts ? JSON.parse(storedPosts) : [])
-
-const form = ref({ title: '', body: '', password: '' })
+const posts = ref(storedPosts ? JSON.parse(storedPosts) : null)
 
 function savePosts() {
   localStorage.setItem('localhub_posts', JSON.stringify(posts.value))
 }
 
-function createPost() {
-  const newPost = {
-    id: Date.now(),
-    title: form.value.title,
-    body: form.value.body,
-    password: form.value.password,
-    date: new Date().toISOString().slice(0, 10),
-  }
-  posts.value.unshift(newPost)
+// Initialize dummy data when there are no saved posts
+if (!posts.value) {
+  posts.value = [
+    {
+      id: 1,
+      title: '부산 맛집 추천해주세요',
+      body: '해운대 근처 국밥 잘하는 곳 아시는 분?',
+      password: '1111',
+      date: '2026-07-10',
+    },
+    {
+      id: 2,
+      title: '주말 나들이 코스',
+      body: '날씨 좋은 주말에 가기 좋은 코스 추천해요.',
+      password: '2222',
+      date: '2026-07-12',
+    },
+    {
+      id: 3,
+      title: '영도 다리 야경',
+      body: '영도 다리 근처 사진 스팟 공유합니다.',
+      password: '3333',
+      date: '2026-07-13',
+    },
+  ]
   savePosts()
-  form.value = { title: '', body: '', password: '' }
 }
 
 function removePost(id) {
-  posts.value = posts.value.filter((post) => post.id !== id)
+  const post = posts.value.find((p) => p.id === id)
+  if (!post) return
+  const input = window.prompt('삭제하려면 비밀번호를 입력하세요:')
+  if (input === null) return // cancelled
+  if (String(input) !== String(post.password)) {
+    window.alert('비밀번호가 일치하지 않습니다.')
+    return
+  }
+  posts.value = posts.value.filter((p) => p.id !== id)
   savePosts()
+}
+
+const router = useRouter()
+function goDetail(id) {
+  router.push(`/community/${id}`)
 }
 </script>
 
@@ -150,6 +161,8 @@ button:hover {
   padding: 20px 0;
   border-bottom: 1px solid #eceff7;
 }
+.community-list li.post-item { cursor: pointer; }
+.community-list li.post-item:hover { background: var(--surface-strong); }
 .community-list strong {
   display: block;
   margin-bottom: 8px;
