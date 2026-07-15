@@ -53,20 +53,21 @@
     <section class="preview-section">
       <div class="preview-block">
         <h3>인기 장소</h3>
-        <p>부산에서 가장 많이 찾는 여행지를 빠르게 확인하세요.</p>
       </div>
-        <div class="preview-grid">
-        <router-link
-          v-for="item in popularPlaces"
+      <p style="margin:8px 0 18px 0;color:var(--muted)">부산에서 가장 많이 찾는 여행지를 빠르게 확인하세요.</p>
+      <div class="preview-grid">
+        <div
+          v-for="(item, idx) in shuffledPopular"
           :key="item.contentid"
-          :to="{ name: 'Travel', query: { place: item.contentid } }"
-          class="preview-card"
+          class="preview-card animated-card"
+          :style="{ animationDelay: (idx * 80) + 'ms' }"
         >
-          <div class="preview-image">
+          <div class="preview-image" tabindex="0">
             <img
               v-if="item.firstimage || item.firstimage2"
               :src="item.firstimage || item.firstimage2"
               :alt="item.title"
+              loading="lazy"
             />
             <div v-else class="image-placeholder">이미지 없음</div>
           </div>
@@ -74,7 +75,10 @@
             <h4>{{ item.title }}</h4>
             <p>{{ item.categoryLabel || item.contentType || '' }}</p>
           </div>
-        </router-link>
+        </div>
+      </div>
+      <div class="more-button-wrap">
+        <router-link to="/travel" class="more-button">인기 장소 더보기</router-link>
       </div>
     </section>
 
@@ -94,13 +98,38 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useTourData } from '@/composables/useTourData'
 
 const { categoryList, courseItems } = useTourData()
 
 const categories = categoryList
-const popularPlaces = courseItems
+// 여행코스 카테고리 id (없으면 '25' 사용)
+const travelCourseCategoryId = computed(() => {
+  const found = categories.find((c) => c.label === '여행코스')
+  return String(found?.id || '25')
+})
+const shuffledPopular = ref([])
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function samplePopular(count = 6) {
+  const items = Array.isArray(courseItems) ? [...courseItems] : Array.from(courseItems || [])
+  // 이미지가 없는 항목은 제외
+  const withImages = items.filter((it) => it && (it.firstimage || it.firstimage2))
+  if (!withImages || withImages.length === 0) {
+    shuffledPopular.value = []
+    return
+  }
+  const shuffled = shuffleArray(withImages)
+  shuffledPopular.value = shuffled.slice(0, Math.min(count, shuffled.length))
+}
 
 const currentImageIndex = ref(0)
 let slideTimer = null
@@ -140,11 +169,20 @@ const communityPosts = [
 ]
 
 // 자동 슬라이드 설정
+// watch courseItems and initialize sampling once data is available
+watch(
+  () => courseItems && courseItems.length,
+  (len) => {
+    if (len > 0) samplePopular(6)
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
   if (courseImages.value.length > 1) {
     slideTimer = setInterval(() => {
       currentImageIndex.value = (currentImageIndex.value + 1) % courseImages.value.length
-    }, 3000) // 3초마다 변경
+    }, 3000)
   }
 })
 
@@ -340,20 +378,27 @@ onUnmounted(() => {
 }
 .preview-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
-}
-# Add scrollable area so top shows ~6 items (2 rows) and users can scroll to see more
-.preview-grid {
-  max-height: 420px;
-  overflow-y: auto;
-  padding-right: 8px;
+  padding-right: 0;
 }
 .preview-card {
   border-radius: 24px;
   overflow: hidden;
   background: var(--surface);
   box-shadow: 0 18px 42px rgba(15,23,42,0.06);
+}
+.animated-card {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fadeUp 360ms ease forwards;
+}
+.preview-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 26px 60px rgba(15,23,42,0.12);
+}
+.preview-card:active {
+  transform: translateY(-6px) scale(1.02);
 }
 .preview-image {
   height: 180px;
@@ -383,6 +428,13 @@ onUnmounted(() => {
   margin: 0 0 10px;
   font-size: 1.05rem;
 }
+
+@keyframes fadeUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .preview-info p {
   margin: 0;
   color: var(--muted);
@@ -400,6 +452,27 @@ onUnmounted(() => {
 .link {
   color: var(--primary);
   font-weight: 700;
+}
+.more-button-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+.more-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 26px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 18px 40px rgba(2,6,23,0.12);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.more-button:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 28px 60px rgba(2,6,23,0.16);
 }
 .community-preview ul {
   list-style: none;

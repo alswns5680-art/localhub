@@ -319,15 +319,36 @@ watch(() => route.query.place, (val) => {
   if (!val) return
   const item = allItems.find((p) => String(p.contentid) === String(val))
   if (!item) return
+
   // 선택 카테고리 설정(필요시 마커 렌더링을 위한 트리거)
   selectedCategory.value = String(item.contenttypeid || item.contentTypeId || '25')
-  // 마커 갱신 후 해당 아이템 강조
-  updateMapMarkers(true)
-  setTimeout(() => {
-    // filteredPlaces에 있을 때만 highlight 가능
-    const found = allItems.find((p) => String(p.contentid) === String(val))
-    if (found) highlightMarker(found)
-  }, 350)
+
+  // 시도 함수: map과 마커가 준비될 때까지 재시도하여 highlight 실행
+  const tryShow = () => {
+    if (!map) {
+      // map 아직 초기화되지 않음, 잠시 후 재시도
+      setTimeout(tryShow, 150)
+      return
+    }
+
+    // 마커를 갱신하고(필터 반영) 마커가 생길 때까지 대기
+    updateMapMarkers(true)
+
+    const start = Date.now()
+    const waitForMarker = () => {
+      if (markers.value && markers.value[val]) {
+        highlightMarker(item)
+        return
+      }
+      if (Date.now() - start < 3000) {
+        setTimeout(waitForMarker, 150)
+      }
+    }
+    waitForMarker()
+  }
+
+  // 약간의 지연 후 시도 (컴포넌트 전환/렌더링 안정화)
+  setTimeout(tryShow, 80)
 })
 </script>
 
@@ -490,6 +511,13 @@ watch(() => route.query.place, (val) => {
 .place-item.highlight {
   background: #fff9f5;
   border-color: #ff6b48;
+  animation: highlightFade 2s ease;
+}
+
+@keyframes highlightFade {
+  0% { background: #fff9f5 }
+  40% { background: #fff1e8 }
+  100% { background: #fff9f5 }
 }
 
 /* 이미지 */
