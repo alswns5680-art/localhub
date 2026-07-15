@@ -39,9 +39,14 @@
     <section class="category-section">
       <h2>추천 카테고리</h2>
       <div class="category-grid">
-        <div class="category-card" v-for="category in categories" :key="category.id">
+        <router-link
+          v-for="category in categories"
+          :key="category.id"
+          :to="{ name: 'Travel', query: { category: category.id } }"
+          class="category-card"
+        >
           <p>{{ category.label }}</p>
-        </div>
+        </router-link>
       </div>
     </section>
 
@@ -50,8 +55,13 @@
         <h3>인기 장소</h3>
         <p>부산에서 가장 많이 찾는 여행지를 빠르게 확인하세요.</p>
       </div>
-      <div class="preview-grid">
-        <div class="preview-card" v-for="item in popularPlaces" :key="item.contentid">
+        <div class="preview-grid">
+        <router-link
+          v-for="item in popularPlaces"
+          :key="item.contentid"
+          :to="{ name: 'Travel', query: { place: item.contentid } }"
+          class="preview-card"
+        >
           <div class="preview-image">
             <img
               v-if="item.firstimage || item.firstimage2"
@@ -62,9 +72,9 @@
           </div>
           <div class="preview-info">
             <h4>{{ item.title }}</h4>
-            <p>{{ item.cat2 }}</p>
+            <p>{{ item.categoryLabel || item.contentType || '' }}</p>
           </div>
-        </div>
+        </router-link>
       </div>
     </section>
 
@@ -90,7 +100,7 @@ import { useTourData } from '@/composables/useTourData'
 const { categoryList, courseItems } = useTourData()
 
 const categories = categoryList
-const popularPlaces = computed(() => courseItems.slice(0, 6))
+const popularPlaces = courseItems
 
 const currentImageIndex = ref(0)
 let slideTimer = null
@@ -331,6 +341,12 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
+}
+# Add scrollable area so top shows ~6 items (2 rows) and users can scroll to see more
+.preview-grid {
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 8px;
 }
 .preview-card {
   border-radius: 24px;

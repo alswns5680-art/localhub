@@ -4,6 +4,7 @@ import TravelView from '../views/TravelView.vue'
 import CommunityView from '../views/CommunityView.vue'
 import CommunityNew from '../views/CommunityNew.vue'
 import CommunityDetail from '../views/CommunityDetail.vue'
+import PlaceDetail from '../views/PlaceDetail.vue'
 
 const routes = [
   {
@@ -30,6 +31,12 @@ const routes = [
     path: '/community/:id',
     name: 'CommunityDetail',
     component: CommunityDetail,
+    props: true,
+  },
+  {
+    path: '/place/:contentid',
+    name: 'PlaceDetail',
+    component: PlaceDetail,
     props: true,
   },
 ]

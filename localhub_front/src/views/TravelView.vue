@@ -86,17 +86,7 @@
                 <span>{{ item.addr1 }}</span>
               </div>
 
-              <div v-if="hasValidCoordinates(item)" class="item-location">
-                <span class="coord-label">위도:</span> {{ parseFloat(item.mapy).toFixed(4) }}<br>
-                <span class="coord-label">경도:</span> {{ parseFloat(item.mapx).toFixed(4) }}
-              </div>
-
-              <div v-if="item.cat1" class="item-classification">
-                <span class="label">분류:</span>
-                <span class="code">{{ item.cat1 }}</span>
-                <span class="code" v-if="item.cat2">{{ item.cat2 }}</span>
-                <span class="code" v-if="item.cat3">{{ item.cat3 }}</span>
-              </div>
+              <!-- 좌표와 분류 코드는 프론트에 노출하지 않음 -->
             </div>
           </article>
         </div>
@@ -109,21 +99,14 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import L from 'leaflet'
 import { useTourData } from '@/composables/useTourData'
+import { useRoute } from 'vue-router'
 
-const { allItems } = useTourData()
-
-const categories = [
-  { id: '12', label: '관광지' },
-  { id: '14', label: '문화시설' },
-  { id: '15', label: '축제/공연' },
-  { id: '32', label: '숙박' },
-  { id: '38', label: '쇼핑' },
-  { id: '28', label: '레포츠' },
-  { id: '25', label: '여행코스' },
-]
+const { allItems, categoryList } = useTourData()
+const categories = categoryList
 
 const searchKeyword = ref('')
-const selectedCategory = ref('all')
+const route = useRoute()
+const selectedCategory = ref(route.query.category || 'all')
 const places = ref(allItems)
 let map = null
 const markers = ref({})
@@ -152,7 +135,7 @@ const filteredPlaces = computed(() => {
   }
   
   return places.value.filter((item) => {
-    const categoryMatch = item.contenttypeid === selectedCategory.value
+    const categoryMatch = String(item.contenttypeid) === String(selectedCategory.value)
     const keyword = searchKeyword.value.trim().toLowerCase()
     const keywordMatch = !keyword || 
       item.title.toLowerCase().includes(keyword) || 
@@ -172,21 +155,20 @@ function hasValidCoordinates(item) {
 // 목록 항목 클릭 시 해당 마크 강조 표시
 function highlightMarker(item) {
   if (!hasValidCoordinates(item)) return
-  
+
   const lat = parseFloat(item.mapy)
   const lng = parseFloat(item.mapx)
-  
-  // 지도를 해당 위치로 이동
+
   if (map) {
-    map.setView([lat, lng], 15, { animate: true })
+    map.invalidateSize()
+    map.setView([lat, lng], 14, { animate: true })
   }
-  
-  // 마크의 팝업 열기
+
   if (markers.value[item.contentid]) {
-    markers.value[item.contentid].openPopup()
+    // 팝업은 약간 지연을 줘서 패닝이 완료된 뒤 열리도록 함
+    setTimeout(() => markers.value[item.contentid].openPopup(), 250)
   }
-  
-  // 목록 항목 하이라이트
+
   const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
   if (element) {
     element.classList.add('highlight')
@@ -269,8 +251,13 @@ function updateMapMarkers(shouldFitBounds = true) {
     
     marker.bindPopup(popupContent)
     
-    // 마크 클릭 시 목록 항목으로 스크롤
+    // 마크 클릭 시 목록 항목으로 스크롤 및 맵 중앙에 배치
     marker.on('click', () => {
+      if (map) {
+        map.invalidateSize()
+        map.setView([lat, lng], 14, { animate: true })
+        setTimeout(() => marker.openPopup(), 200)
+      }
       const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
       if (element) {
         element.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -321,6 +308,27 @@ watch(searchKeyword, () => {
 watch(filteredPlaces, () => {
   updateMapMarkers()
 }, { deep: true })
+
+// 라우트 쿼리의 category 변경 반영
+watch(() => route.query.category, (val) => {
+  selectedCategory.value = val || 'all'
+})
+
+// 라우트 쿼리의 place 파라미터가 있으면 해당 장소 표시
+watch(() => route.query.place, (val) => {
+  if (!val) return
+  const item = allItems.find((p) => String(p.contentid) === String(val))
+  if (!item) return
+  // 선택 카테고리 설정(필요시 마커 렌더링을 위한 트리거)
+  selectedCategory.value = String(item.contenttypeid || item.contentTypeId || '25')
+  // 마커 갱신 후 해당 아이템 강조
+  updateMapMarkers(true)
+  setTimeout(() => {
+    // filteredPlaces에 있을 때만 highlight 가능
+    const found = allItems.find((p) => String(p.contentid) === String(val))
+    if (found) highlightMarker(found)
+  }, 350)
+})
 </script>
 
 <style scoped>
