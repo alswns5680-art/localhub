@@ -1,93 +1,81 @@
-# localhub
+# LocalHub (온나)
 
+간단한 설명
+- `LocalHub`(프로젝트명: 온나)는 부산 지역의 관광 정보와 추천 코스를 제공하고, 커뮤니티 및 간단한 챗봇 인터페이스를 포함한 로컬 여행 플랫폼입니다.
 
+핵심 기능
+- 지역 데이터(관광지, 숙박, 축제 등)를 정적 JSON으로 제공하고 뷰 컴포넌트에서 렌더링
+- 여행 코스 추천 및 카테고리 목록
+- 커뮤니티: 게시글 목록, 작성, 상세 보기, 수정(비밀번호 확인), 삭제(비밀번호 확인)
+- 챗봇 위젯(갈맹이): UI 통합(데모 응답)
 
-## Getting started
+기술 스택
+- 프레임워크: Vue 3 + Vite
+- 라우팅: vue-router
+- 번들/개발 서버: Vite
+- 상태 저장: 로컬스토리지 기반(간단한 데모용)
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+빠른 시작
+1. 레포지토리 루트에서 프론트엔드 폴더로 이동:
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```bash
+cd localhub_front
 ```
-cd existing_repo
-git remote add origin https://lab.ssafy.com/b03080602/localhub.git
-git branch -M master
-git push -uf origin master
+
+2. 의존성 설치:
+
+```bash
+npm install
 ```
 
-## Integrate with your tools
+3. 개발 서버 실행:
 
-* [Set up project integrations](https://lab.ssafy.com/b03080602/localhub/-/settings/integrations)
+```bash
+npm run dev
+```
 
-## Collaborate with your team
+4. 브라우저 열기: `http://localhost:5173/` (포트는 사용 중이면 자동으로 다른 포트로 변경됩니다)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+프로젝트 구조(요약)
+- `index.html` — 앱 엔트리
+- `src/main.js` — Vue 앱 초기화
+- `src/App.vue` — 전역 스타일 및 루트 레이아웃
+- `src/router/index.js` — 라우트 정의
+- `src/views/` — 페이지 컴포넌트
+  - `HomeView.vue` — 메인 랜딩(추천 카테고리, 미리보기)
+  - `TravelView.vue` — 여행 정보 목록/상세
+  - `CommunityView.vue` — 커뮤니티 목록
+  - `CommunityNew.vue` — 글 작성 페이지
+  - `CommunityDetail.vue` — 글 상세 / 수정 / 삭제
+- `src/components/` — 재사용 컴포넌트
+  - `HeaderNav.vue` — 상단 네비게이션(로고, 사이트명, 슬로건)
+  - `ChatbotWidget.vue` — 챗봇(갈맹이) 위젯
+- `src/composables/useTourData.js` — 정적 JSON 데이터를 로드/정규화
+- `src/data/` — JSON 데이터 파일들 (부산_관광지.json 등)
+- `public/` — 정적 자원(로고, 챗봇 아바타 등)
 
-## Test and Deploy
+데이터 및 로고 관련
+- 정적 JSON 데이터는 `src/data/`에 위치하며, 개발 시 Vite에 의해 번들 또는 임포트됩니다.
+- 로고/아바타 이미지는 `public/`에 넣어 `/<파일명>`으로 참조합니다. 예: `public/onna.png`, `public/chatbot-avatar.png`.
 
-Use the built-in continuous integration in GitLab.
+커뮤니티 로직(간단한 요약)
+- 게시글은 로컬스토리지(`localhub_posts`)에 저장됩니다.
+- 새로운 게시글은 `CommunityNew.vue`에서 작성하고 목록으로 리다이렉트됩니다.
+- 상세 페이지(`CommunityDetail.vue`)에서 비밀번호 확인 모달을 통해 삭제 또는 수정 모드를 실행합니다.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+스타일/테마
+- 전역 컬러 변수는 `src/App.vue`의 `:root`에서 관리합니다. (`--primary`, `--accent`, `--primary-soft`, 등)
+- 로고 색상에 맞춰 팔레트를 조정했으므로, 컴포넌트는 이 변수를 사용하면 일관된 테마를 유지합니다.
 
-***
+개발 참고
+- 큰 데이터 파일을 런타임에만 로드하려면 `public/`으로 옮기고 `fetch()` 또는 동적 `import()` 사용을 고려하세요.
+- 챗봇(갈맹이)은 현재 데모 모드입니다. 실제 AI 응답 연동 시 OpenAI 등의 API를 호출하고 비동기 응답을 `messages` 배열로 추가하면 됩니다.
 
-# Editing this README
+추가 작업(권장)
+- 커뮤니티: 비밀번호 관리를 더 안전하게(해시) 처리하거나 서버 기반 저장소로 전환
+- 챗봇: 백엔드 연동 + 대화 히스토리 저장
+- 접근성: 색 대비 및 포커스 관리 검토
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+문의
+- 필요한 추가 문서(배포, 테스트, API 설계 등)를 원하시면 알려주세요. README에 더 자세한 설치/배포 가이드를 추가해 드리겠습니다.
 
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
