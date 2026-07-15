@@ -21,8 +21,8 @@
         </div>
       </div>
       <form @submit.prevent="sendMessage">
-        <input v-model="inputText" type="text" placeholder="부산 여행 정보를 물어보세요" />
-        <button type="submit">전송</button>
+        <input v-model="inputText" :disabled="loading" type="text" placeholder="부산 여행 정보를 물어보세요" />
+        <button type="submit" :disabled="loading">{{ loading ? '전송 중…' : '전송' }}</button>
       </form>
     </div>
   </div>
@@ -33,18 +33,56 @@ import { ref } from 'vue'
 
 const open = ref(false)
 const inputText = ref('')
-  const messages = ref([
+const loading = ref(false)
+const messages = ref([
   { role: 'assistant', content: '안녕! 나는 갈맹이야 — 부산 여기저기 친절히 알려줄게요.' },
 ])
 
-function sendMessage() {
-  if (!inputText.value.trim()) {
-    return
+async function callOpenAI(msgs) {
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ messages: msgs }),
+    })
+    if (!res.ok) {
+      const text = await res.text()
+      throw new Error(`OpenAI proxy error ${res.status}: ${text}`)
+    }
+    const data = await res.json()
+    const reply = data?.choices?.[0]?.message?.content || null
+    return reply
+  } catch (err) {
+    console.error('OpenAI proxy call failed', err)
+    throw err
   }
+}
 
-  messages.value.push({ role: 'user', content: inputText.value })
-  messages.value.push({ role: 'assistant', content: '갈맹이가 곧 답할게요 — (데모 응답입니다)' })
+async function sendMessage() {
+  const text = inputText.value.trim()
+  if (!text) return
+
+  // push user message
+  messages.value.push({ role: 'user', content: text })
+  // show temporary assistant placeholder
+  messages.value.push({ role: 'assistant', content: '갈맹이가 답변 중입니다…' })
   inputText.value = ''
+
+  loading.value = true
+  try {
+    const reply = await callOpenAI(messages.value.map((m) => ({ role: m.role, content: m.content })))
+    const lastIdx = messages.value.map((m) => m.role).lastIndexOf('assistant')
+    if (lastIdx >= 0) messages.value[lastIdx].content = reply || '답변이 없습니다.'
+  } catch (err) {
+    const lastIdx = messages.value.map((m) => m.role).lastIndexOf('assistant')
+    if (lastIdx >= 0)
+      messages.value[lastIdx].content =
+        '응답을 가져오지 못했습니다. (서버 오류 또는 네트워크 문제)\n관리자에게 프록시 서버 설정을 확인하세요.'
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 

@@ -95,12 +95,16 @@ const popularPlaces = computed(() => courseItems.slice(0, 6))
 const currentImageIndex = ref(0)
 let slideTimer = null
 
-// 모든 여행코스 이미지 추출
+// 모든 여행코스 이미지 추출 — 각 장소당 첫 번째 이미지만 사용하고 중복 URL 제거
 const courseImages = computed(() => {
   const images = []
+  const seen = new Set()
   courseItems.forEach((course) => {
-    if (course.firstimage) images.push(course.firstimage)
-    if (course.firstimage2) images.push(course.firstimage2)
+    const img = course.firstimage || course.firstimage2
+    if (img && !seen.has(img)) {
+      seen.add(img)
+      images.push(img)
+    }
   })
   return images
 })
@@ -111,11 +115,8 @@ const currentCourse = computed(() => {
   
   let imageCount = 0
   for (let course of courseItems) {
-    if (course.firstimage) {
-      if (imageCount === currentImageIndex.value) return course
-      imageCount++
-    }
-    if (course.firstimage2) {
+    const img = course.firstimage || course.firstimage2
+    if (img) {
       if (imageCount === currentImageIndex.value) return course
       imageCount++
     }
