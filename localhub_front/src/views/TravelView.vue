@@ -27,12 +27,29 @@
       <!-- 오른쪽 영역: 목록 -->
       <div class="list-section">
         <div class="list-header">
-          <p class="result-count">검색 결과: {{ filteredPlaces.length }}개</p>
+          <p class="result-count" v-if="selectedCategory !== 'all'">
+            검색 결과: {{ filteredPlaces.length }}개
+          </p>
+          <p class="result-count" v-else style="color: #ff6b48; font-weight: 700;">
+            카테고리를 선택해주세요
+          </p>
         </div>
         
         <div class="places-list">
           <div 
-            v-if="filteredPlaces.length === 0" 
+            v-if="selectedCategory === 'all'" 
+            class="no-results"
+          >
+            <div class="empty-state">
+              <p style="font-size: 16px; color: #666;">
+                좌측 헤더의 <strong>카테고리</strong>를 선택하면<br/>
+                부산의 여행 정보를 확인할 수 있습니다.
+              </p>
+            </div>
+          </div>
+          
+          <div 
+            v-if="selectedCategory !== 'all' && filteredPlaces.length === 0" 
             class="no-results"
           >
             <p>검색 결과가 없습니다.</p>
@@ -43,6 +60,7 @@
             :key="item.contentid" 
             class="place-item"
             :data-contentid="item.contentid"
+            @click="highlightMarker(item)"
           >
             <!-- 이미지 -->
             <div class="item-image">
@@ -109,14 +127,32 @@ const selectedCategory = ref('all')
 const places = ref(allItems)
 let map = null
 const markers = ref({})
+let zoomDebounceTimer = null
 
 // 부산 시청 좌표
-const BUSAN_CENTER = [35.1800, 129.0750]
-const INITIAL_ZOOM = 12
+const BUSAN_CENTER = [35.1795, 129.0756]
+const INITIAL_ZOOM = 13
+
+// 줌 레벨 변경 시 즉시 마커 업데이트되도록 변경
+function debounceUpdateMarkers() {
+  // 기존 타이머가 있으면 정리
+  if (zoomDebounceTimer) {
+    clearTimeout(zoomDebounceTimer)
+    zoomDebounceTimer = null
+  }
+
+  // 즉시 마커 업데이트
+  updateMapMarkers(false)
+}
 
 const filteredPlaces = computed(() => {
+  // 카테고리가 선택되지 않았으면 빈 배열 반환
+  if (selectedCategory.value === 'all') {
+    return []
+  }
+  
   return places.value.filter((item) => {
-    const categoryMatch = selectedCategory.value === 'all' || item.contenttypeid === selectedCategory.value
+    const categoryMatch = item.contenttypeid === selectedCategory.value
     const keyword = searchKeyword.value.trim().toLowerCase()
     const keywordMatch = !keyword || 
       item.title.toLowerCase().includes(keyword) || 
@@ -131,6 +167,31 @@ function hasValidCoordinates(item) {
   const lat = parseFloat(item.mapy)
   const lng = parseFloat(item.mapx)
   return lat !== 0 && lng !== 0 && !isNaN(lat) && !isNaN(lng)
+}
+
+// 목록 항목 클릭 시 해당 마크 강조 표시
+function highlightMarker(item) {
+  if (!hasValidCoordinates(item)) return
+  
+  const lat = parseFloat(item.mapy)
+  const lng = parseFloat(item.mapx)
+  
+  // 지도를 해당 위치로 이동
+  if (map) {
+    map.setView([lat, lng], 15, { animate: true })
+  }
+  
+  // 마크의 팝업 열기
+  if (markers.value[item.contentid]) {
+    markers.value[item.contentid].openPopup()
+  }
+  
+  // 목록 항목 하이라이트
+  const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
+  if (element) {
+    element.classList.add('highlight')
+    setTimeout(() => element.classList.remove('highlight'), 2000)
+  }
 }
 
 // 첫 번째 유효한 이미지 가져오기
@@ -161,11 +222,14 @@ function initializeMap() {
     maxZoom: 19,
   }).addTo(map)
 
+  // 줌 레벨 변경 이벤트 리스너 - 1초 후 마크 재렌더링
+  map.on('zoomend', debounceUpdateMarkers)
+
   updateMapMarkers()
 }
 
 // 지도 마크 업데이트
-function updateMapMarkers() {
+function updateMapMarkers(shouldFitBounds = true) {
   if (!map) return
 
   // 기존 마크 제거
@@ -179,11 +243,13 @@ function updateMapMarkers() {
   
   if (validItems.length === 0) return
 
-  validItems.forEach((item, index) => {
+  const markerGroup = []
+  
+  validItems.forEach((item) => {
     const lat = parseFloat(item.mapy)
     const lng = parseFloat(item.mapx)
     
-    // 마커 생성
+    // 마커 생성 - 파란색 아이콘 사용
     const marker = L.marker([lat, lng], {
       icon: L.icon({
         iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
@@ -191,6 +257,8 @@ function updateMapMarkers() {
         iconSize: [25, 41],
         iconAnchor: [12, 41],
         popupAnchor: [1, -34],
+        shadowSize: [41, 41],
+        shadowAnchor: [12, 41]
       })
     })
 
@@ -213,12 +281,22 @@ function updateMapMarkers() {
 
     marker.addTo(map)
     markers.value[item.contentid] = marker
+    markerGroup.push(marker)
   })
 
-  // 모든 마크가 보이도록 지도 확대/축소 조정
-  if (validItems.length > 0) {
-    const group = new L.featureGroup(Object.values(markers.value))
-    map.fitBounds(group.getBounds().pad(0.1))
+  // shouldFitBounds가 true일 때만 모든 마크가 보이도록 지도 확대/축소 조정
+  if (shouldFitBounds && markerGroup.length > 0) {
+    const group = new L.featureGroup(markerGroup)
+    const bounds = group.getBounds()
+    
+    // 바운드가 유효한 경우에만 피팅
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { 
+        padding: [50, 50],
+        maxZoom: 16,
+        animate: false
+      })
+    }
   }
 }
 
