@@ -1,23 +1,53 @@
 <template>
   <main class="page community-page">
-    <section class="page-header">
-      <div class="header-left">
-        <p class="page-label">커뮤니티</p>
-        <h1>익명 게시판</h1>
+    <section class="community-hero">
+      <div>
+        <p class="eyebrow">BUSAN COMMUNITY</p>
+        <h1>부산 이야기, <em>온나</em>에서 나눠요.</h1>
+        <p class="hero-description">여행 팁부터 동네의 소소한 이야기까지, 누구나 편하게 남길 수 있는 익명 커뮤니티예요.</p>
       </div>
-      <div class="header-controls">
-        <input v-model="search" class="search-input" placeholder="게시물 검색 (제목/내용)" />
-        <select v-model="sortOption" class="select-sort" aria-label="정렬">
-          <option value="new">최신순</option>
-          <option value="views">조회순</option>
-        </select>
-        <router-link to="/community/new" class="button primary">글쓰기</router-link>
+      <div class="hero-stat" aria-label="게시글 수">
+        <strong>{{ totalCount }}</strong>
+        <span>개의 이야기</span>
       </div>
     </section>
 
-    <section class="community-list clean-list">
+    <section class="board-shell">
+      <div class="board-heading">
+        <div>
+          <p class="section-kicker">COMMUNITY BOARD</p>
+          <h2>자유 게시판</h2>
+        </div>
+        <router-link to="/community/new" class="write-button">
+          <span aria-hidden="true">+</span> 새 글 작성
+        </router-link>
+      </div>
+
+      <div class="board-toolbar">
+        <label class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input v-model="search" type="search" placeholder="제목 또는 내용으로 검색" aria-label="게시물 검색" />
+        </label>
+        <select v-model="sortOption" class="select-sort" aria-label="게시글 정렬">
+          <option value="new">최신순</option>
+          <option value="views">조회순</option>
+        </select>
+      </div>
+
+      <div class="list-caption">
+        <span>전체 <b>{{ totalCount }}</b>개</span>
+        <span>서로를 존중하는 따뜻한 대화를 나눠주세요.</span>
+      </div>
+
+      <section class="community-list">
+        <div class="list-head" aria-hidden="true">
+          <span>번호</span><span>게시글</span><span>작성자 · 작성일</span><span>조회 · 댓글</span>
+        </div>
       <ul>
-        <li v-if="!filteredPosts || !filteredPosts.length" class="empty">게시물이 없습니다.</li>
+        <li v-if="!filteredPosts || !filteredPosts.length" class="empty">
+          <strong>검색 결과가 없어요.</strong>
+          <span>다른 검색어로 다시 찾아보세요.</span>
+        </li>
         <li v-for="(post, idx) in pagedPosts" :key="post.id" class="post-item">
           <div class="post-main" @click="goDetail(post.id)">
             <div class="post-index">{{ totalCount - (page - 1) * pageSize - idx }}</div>
@@ -27,26 +57,31 @@
             </div>
           </div>
           <div class="post-meta">
-            <div class="meta-top">
-              <span class="author">{{ post.author || '익명' }}</span>
-              <span class="date">{{ post.date }}</span>
+            <div class="author-info">
+              <span class="author-avatar">{{ (post.author || '익명').slice(0, 1) }}</span>
+              <div>
+                <span class="author">{{ post.author || '익명' }}</span>
+                <span class="date">{{ post.date }}</span>
+              </div>
             </div>
-            <div class="meta-bottom">
-              <span class="views">조회 {{ post.views || 0 }}</span>
-              <span class="comments">댓글 {{ (post.comments || []).length }}</span>
+            <div class="post-counts">
+              <span>조회 {{ post.views || 0 }}</span>
+              <span>댓글 {{ (post.comments || []).length }}</span>
               <button class="btn-delete" @click.stop="removePost(post.id)">삭제</button>
             </div>
           </div>
         </li>
       </ul>
+      </section>
     </section>
-    <section class="pager" v-if="pageCount > 1">
+
+    <nav class="pager" v-if="pageCount > 1" aria-label="게시글 페이지 이동">
       <div class="pager-controls">
-        <button :disabled="page<=1" @click="page--">이전</button>
-        <span>{{ page }} / {{ pageCount }}</span>
-        <button :disabled="page>=pageCount" @click="page++">다음</button>
+        <button :disabled="page <= 1" @click="page--">이전</button>
+        <span><b>{{ page }}</b> / {{ pageCount }}</span>
+        <button :disabled="page >= pageCount" @click="page++">다음</button>
       </div>
-    </section>
+    </nav>
   </main>
 </template>
 
@@ -185,66 +220,96 @@ function truncate(text, n = 140) {
 </script>
 
 <style scoped>
-.page { padding: 28px 32px; }
-.page-label { color: var(--primary); font-weight: 700; }
-.page-header { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-bottom:18px }
-.header-left h1 { margin:4px 0 0 }
-.header-controls { display:flex; gap:12px; align-items:center }
-.search-input { padding:10px 12px; border-radius:12px; border:1px solid var(--border); width:240px; background:var(--surface-strong) }
-/* Sort select (rounded with custom chevron) */
+.page { max-width: 1180px; margin: 0 auto; padding: 36px 32px 56px; }
+.community-hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; padding: 34px 38px; border-radius: 28px; color: #fff; background: linear-gradient(120deg, #263c48 0%, #315462 58%, #ff7958 150%); box-shadow: 0 18px 42px rgba(38, 60, 72, 0.17); }
+.eyebrow, .section-kicker { margin: 0 0 8px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.13em; }
+.eyebrow { color: #ffb6a3; }
+.community-hero h1 { margin: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); letter-spacing: -0.045em; }
+.community-hero h1 em { color: #ffc0ad; font-style: normal; }
+.hero-description { max-width: 640px; margin: 13px 0 0; color: rgba(255,255,255,0.76); line-height: 1.65; }
+.hero-stat { display: flex; flex-direction: column; min-width: 130px; padding: 16px 20px; border: 1px solid rgba(255,255,255,0.2); border-radius: 18px; background: rgba(255,255,255,0.11); backdrop-filter: blur(8px); }
+.hero-stat strong { font-size: 1.65rem; line-height: 1; }
+.hero-stat span { margin-top: 7px; color: rgba(255,255,255,0.72); font-size: 0.82rem; }
+.board-shell { margin-top: 26px; padding: 30px; border: 1px solid #f2e8e3; border-radius: 26px; background: #fff; box-shadow: 0 12px 36px rgba(56, 38, 27, 0.06); }
+.board-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.section-kicker { color: var(--primary); }
+.board-heading h2 { margin: 0; color: #263c48; font-size: 1.45rem; letter-spacing: -0.035em; }
+.write-button { display: inline-flex; align-items: center; gap: 7px; padding: 11px 17px; border-radius: 12px; background: var(--primary); color: #fff; font-weight: 800; box-shadow: 0 8px 18px rgba(255,107,72,0.2); transition: transform 0.18s ease, background 0.18s ease; }
+.write-button:hover { transform: translateY(-2px); background: #ed5937; }
+.write-button span { font-size: 1.25rem; line-height: 0.8; }
+.board-toolbar { display: flex; justify-content: flex-end; gap: 10px; margin: 26px 0 16px; }
+.search-box { display: flex; align-items: center; width: min(360px, 100%); padding: 0 13px; border: 1px solid #e8ded8; border-radius: 12px; background: #fffdfc; transition: border-color 0.18s ease, box-shadow 0.18s ease; }
+.search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+.search-icon { margin-right: 8px; color: #9a8c85; font-size: 1.4rem; line-height: 1; transform: rotate(-20deg); }
+.search-box input { width: 100%; padding: 12px 0; border: 0; outline: 0; background: transparent; color: var(--text); }
 .select-sort {
-  padding:10px 12px 10px 12px;
-  padding-right:40px;
-  border-radius:999px;
-  border:1px solid var(--border);
-  background: var(--surface-strong);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  -webkit-appearance: none;
-  appearance: none;
-  cursor: pointer;
+  min-width: 94px; padding: 0 12px; border: 1px solid #e8ded8; border-radius: 12px; background: #fffdfc; color: #665b56; cursor: pointer;
 }
+.list-caption { display: flex; justify-content: space-between; margin: 0 2px 10px; color: #92847d; font-size: 0.83rem; }
+.list-caption b { color: var(--primary); }
+.community-list { border-top: 1px solid #354e5b; }
+.community-list ul { list-style: none; margin: 0; padding: 0; }
+.list-head, .post-item { display: grid; grid-template-columns: 58px minmax(0, 1fr) 172px 150px; gap: 14px; align-items: center; }
+.list-head { min-height: 42px; padding: 0 14px; color: #968982; font-size: 0.76rem; font-weight: 700; background: #fcf9f7; }
+.list-head span:nth-child(3), .list-head span:nth-child(4) { text-align: center; }
+.post-item { position: relative; min-height: 94px; padding: 18px 14px; border-bottom: 1px solid #f0e8e4; transition: background 0.18s ease; }
+.post-item:hover { background: #fff9f6; }
+.post-main { display: contents; cursor: pointer; }
+.post-index { color: #b0a39d; font-size: 0.83rem; font-weight: 700; text-align: center; }
+.post-content { min-width: 0; }
+.post-title { display: block; overflow: hidden; margin-bottom: 8px; color: #293d48; font-size: 1rem; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
+.post-title :deep(mark), .post-excerpt :deep(mark) { padding: 0; background: #ffe5dc; color: inherit; }
+.post-excerpt { overflow: hidden; margin: 0; color: #8c807a; font-size: 0.88rem; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.post-meta { display: contents; }
+.author-info { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.author-avatar { display: grid; flex: 0 0 auto; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #e8f1f1; color: #41626a; font-size: 0.72rem; font-weight: 800; }
+.author-info > div { display: grid; gap: 3px; min-width: 0; }
+.author, .date { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.author { color: #665952; font-size: 0.78rem; font-weight: 700; }
+.date { color: #aa9e97; font-size: 0.72rem; }
+.post-counts { display: flex; align-items: center; justify-content: center; gap: 8px; color: #9a8c85; font-size: 0.76rem; white-space: nowrap; }
+.post-counts span + span::before { margin-right: 8px; color: #d5cac5; content: '·'; }
+.btn-delete { padding: 4px 0; border: 0; background: transparent; color: #c6b9b3; font-size: 0.72rem; cursor: pointer; opacity: 0; transition: color 0.18s ease, opacity 0.18s ease; }
+.post-item:hover .btn-delete, .btn-delete:focus-visible { opacity: 1; }
+.btn-delete:hover { color: #d85a42; }
+.empty { display: grid; gap: 7px; padding: 68px 20px; text-align: center; color: #a0938c; }
+.empty strong { color: #5f514b; }
+.pager { display: flex; justify-content: center; margin-top: 24px; }
+.pager-controls { display: flex; align-items: center; gap: 12px; color: #83756e; font-size: 0.85rem; }
+.pager button { padding: 8px 12px; border: 1px solid #eadfd9; border-radius: 9px; background: #fff; color: #675a54; cursor: pointer; }
+.pager button:disabled { cursor: default; opacity: 0.4; }
+.pager b { color: var(--primary); }
 
-/* Header write button styling */
-.header-controls .button.primary {
-  padding:10px 16px;
-  border-radius:999px;
-  background: linear-gradient(90deg, var(--primary), #ff8a6a);
-  color:#fff;
-  border: none;
-  box-shadow: 0 10px 30px rgba(255,107,72,0.12);
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-  font-weight:600;
-}
-
-.community-list { margin-top: 8px; }
-.clean-list ul { list-style: none; margin: 0; padding: 0; }
-.clean-list .empty { padding: 40px; text-align: center; color: var(--muted); }
-.clean-list .post-item { display:flex; justify-content:space-between; gap:16px; padding:14px 16px; align-items:flex-start; border-bottom:1px solid var(--border); background: transparent }
-.post-main { display:flex; gap:12px; align-items:flex-start; cursor:pointer; flex:1 }
-.post-index { width:48px; min-width:48px; text-align:center; color:var(--muted); font-weight:700 }
-.post-content { flex:1 }
-.post-title { display:block; margin:0 0 6px; font-size:1.02rem }
-.post-excerpt { margin:0; color:var(--muted); max-height:40px; overflow:hidden; text-overflow:ellipsis }
-.post-meta { width:220px; display:flex; flex-direction:column; gap:8px; align-items:flex-end }
-.meta-top { color:var(--muted); font-size:0.9rem }
-.meta-top .author { margin-right:8px }
-.meta-bottom { color:var(--muted); font-size:0.9rem; display:flex; gap:10px; align-items:center }
-.btn-delete { background:transparent; border:1px solid var(--border); padding:6px 8px; border-radius:8px; cursor:pointer }
-
-button, .button { cursor:pointer }
-
-@media (max-width: 800px) {
-  .post-meta { width:140px; align-items:flex-start }
-  .search-input { width:160px }
+@media (max-width: 760px) {
+  .page { padding: 22px 18px 42px; }
+  .community-hero { padding: 28px 24px; align-items: flex-start; }
+  .hero-stat { display: none; }
+  .board-shell { padding: 22px 18px; border-radius: 20px; }
+  .list-head { display: none; }
+  .post-item { display: flex; align-items: flex-start; gap: 10px; min-height: 0; padding: 17px 6px; }
+  .post-main { display: flex; flex: 1; gap: 10px; min-width: 0; }
+  .post-index { width: 22px; padding-top: 2px; }
+  .post-meta { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .author-info { justify-content: flex-end; }
+  .author-avatar { display: none; }
+  .post-counts { justify-content: flex-end; }
+  .btn-delete { opacity: 1; }
 }
 
 @media (max-width: 520px) {
-  .page { padding:18px }
-  .clean-list .post-item { flex-direction:column; align-items:stretch }
-  .post-meta { width:100%; display:flex; justify-content:space-between }
+  .community-hero { border-radius: 20px; }
+  .community-hero h1 { font-size: 1.65rem; }
+  .hero-description { font-size: 0.87rem; }
+  .board-heading { align-items: flex-start; }
+  .write-button { padding: 10px 12px; font-size: 0.82rem; white-space: nowrap; }
+  .board-toolbar { flex-direction: column; margin-top: 20px; }
+  .search-box { width: 100%; }
+  .select-sort { min-height: 42px; }
+  .list-caption span:last-child { display: none; }
+  .post-excerpt { display: none; }
+  .post-title { margin: 0; white-space: normal; line-height: 1.4; }
+  .author-info .date { display: none; }
+  .post-counts { gap: 5px; font-size: 0.7rem; }
+  .post-counts span + span::before { margin-right: 5px; }
 }
 </style>
