@@ -77,9 +77,10 @@ async function sendMessage() {
     if (lastIdx >= 0) messages.value[lastIdx].content = reply || '답변이 없습니다.'
   } catch (err) {
     const lastIdx = messages.value.map((m) => m.role).lastIndexOf('assistant')
-    if (lastIdx >= 0)
+    if (lastIdx >= 0) {
       messages.value[lastIdx].content =
-        '응답을 가져오지 못했습니다. (서버 오류 또는 네트워크 문제)\n관리자에게 프록시 서버 설정을 확인하세요.'
+        `응답을 가져오지 못했습니다.\n${err.message}`
+    }
   } finally {
     loading.value = false
   }

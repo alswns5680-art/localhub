@@ -7,6 +7,7 @@ dotenv.config({ path: resolve(process.cwd(), '.env.local') })
 const app = express()
 const port = process.env.PORT || 3000
 const OPENAI_KEY = process.env.VITE_OPENAI_KEY || process.env.OPENAI_KEY
+const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-5-mini'
 
 if (!OPENAI_KEY) {
   console.warn('Warning: OPENAI_KEY or VITE_OPENAI_KEY is not set in environment variables.')
@@ -27,7 +28,7 @@ app.post('/api/chat', async (req, res) => {
         Authorization: `Bearer ${OPENAI_KEY}`,
       },
       body: JSON.stringify({
-        model: 'gpt-3.5-turbo',
+        model: OPENAI_MODEL,
         messages: req.body.messages,
       }),
     })
