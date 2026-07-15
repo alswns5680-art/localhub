@@ -11,7 +11,28 @@
         </div>
       </div>
       <div class="hero-image">
-        <div class="image-card">부산 여행 이미지</div>
+        <div class="image-slideshow">
+          <div class="slideshow-container">
+            <img 
+              v-if="courseImages.length > 0"
+              :src="courseImages[currentImageIndex]" 
+              :alt="currentCourse?.title || '부산 여행 이미지'"
+              class="slideshow-image"
+            />
+            <div v-else class="image-card-empty">부산 여행 이미지</div>
+          </div>
+          
+          <!-- 슬라이드 네비게이터 -->
+          <div v-if="courseImages.length > 1" class="slideshow-indicators">
+            <button 
+              v-for="(_, idx) in courseImages" 
+              :key="idx"
+              :class="['indicator', { active: idx === currentImageIndex }]"
+              @click="currentImageIndex = idx"
+              :aria-label="`이미지 ${idx + 1}`"
+            />
+          </div>
+        </div>
       </div>
     </section>
 
@@ -63,17 +84,63 @@
 </template>
 
 <script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useTourData } from '@/composables/useTourData'
 
-const { categoryList, courseRecommendations } = useTourData()
+const { categoryList, courseItems } = useTourData()
 
 const categories = categoryList
-const popularPlaces = courseRecommendations
+const popularPlaces = computed(() => courseItems.slice(0, 6))
+
+const currentImageIndex = ref(0)
+let slideTimer = null
+
+// 모든 여행코스 이미지 추출
+const courseImages = computed(() => {
+  const images = []
+  courseItems.forEach((course) => {
+    if (course.firstimage) images.push(course.firstimage)
+    if (course.firstimage2) images.push(course.firstimage2)
+  })
+  return images
+})
+
+// 현재 이미지의 코스 정보
+const currentCourse = computed(() => {
+  if (courseImages.value.length === 0) return null
+  
+  let imageCount = 0
+  for (let course of courseItems) {
+    if (course.firstimage) {
+      if (imageCount === currentImageIndex.value) return course
+      imageCount++
+    }
+    if (course.firstimage2) {
+      if (imageCount === currentImageIndex.value) return course
+      imageCount++
+    }
+  }
+  return courseItems[0]
+})
 
 const communityPosts = [
   { id: 1, title: '부산 맛집 추천해주세요', date: '2026-07-14' },
   { id: 2, title: '해운대 근처 볼거리 질문', date: '2026-07-13' },
 ]
+
+// 자동 슬라이드 설정
+onMounted(() => {
+  if (courseImages.value.length > 1) {
+    slideTimer = setInterval(() => {
+      currentImageIndex.value = (currentImageIndex.value + 1) % courseImages.value.length
+    }, 3000) // 3초마다 변경
+  }
+})
+
+// 정리
+onUnmounted(() => {
+  if (slideTimer) clearInterval(slideTimer)
+})
 </script>
 
 <style scoped>
@@ -90,6 +157,8 @@ const communityPosts = [
   border-radius: 30px;
   background: linear-gradient(135deg, #eef4ff 0%, #ffffff 100%);
   box-shadow: 0 22px 50px rgba(15,23,42,0.08);
+  position: relative;
+  z-index: 2;
 }
 .hero-content h1 {
   margin: 0;
@@ -130,20 +199,106 @@ const communityPosts = [
   color: #475569;
   border: 1px solid rgba(15,23,42,0.08);
 }
-.hero-image .image-card {
+
+.hero-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 360px;
+}
+
+.image-slideshow {
+  position: relative;
+  width: 100%;
   height: 100%;
   min-height: 360px;
   border-radius: 28px;
+  overflow: hidden;
   background: linear-gradient(180deg, #dbe8ff 0%, #fff 100%);
+}
+
+.slideshow-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slideshow-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: slideInAnimation 0.6s ease-in-out;
+}
+
+@keyframes slideInAnimation {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.image-card-empty {
+  width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
   color: #94a3b8;
   font-weight: 700;
+  background: linear-gradient(180deg, #dbe8ff 0%, #fff 100%);
 }
+
+.slideshow-indicators {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 10;
+}
+
+.indicator {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+}
+
+.indicator:hover {
+  background: rgba(255, 255, 255, 0.8);
+  transform: scale(1.1);
+}
+
+.indicator.active {
+  background: rgba(255, 255, 255, 1);
+  width: 28px;
+  border-radius: 6px;
+}
+
 .category-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
+  margin-bottom: 40px;
+}
+.category-section {
+  margin-bottom: 40px;
+}
+.category-section h2 {
+  margin: 0 0 20px 0;
 }
 .category-card {
   padding: 24px 16px;
@@ -158,6 +313,19 @@ const communityPosts = [
   transform: translateY(-3px);
   border-color: rgba(0,71,255,0.18);
   box-shadow: 0 14px 30px rgba(15,23,42,0.06);
+}
+.preview-section {
+  margin-bottom: 40px;
+}
+.preview-block {
+  margin-bottom: 20px;
+}
+.preview-block h3 {
+  margin: 0 0 8px 0;
+}
+.preview-block p {
+  margin: 0;
+  color: var(--muted);
 }
 .preview-grid {
   display: grid;
@@ -207,6 +375,10 @@ const communityPosts = [
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  margin-bottom: 20px;
+}
+.preview-header h3 {
+  margin: 0;
 }
 .link {
   color: var(--primary);
@@ -234,9 +406,11 @@ const communityPosts = [
 @media (max-width: 960px) {
   .hero-section { grid-template-columns: 1fr; }
   .category-grid, .preview-grid { grid-template-columns: 1fr 1fr; }
+  .image-slideshow { min-height: 280px; }
 }
 @media (max-width: 680px) {
   .hero-section { padding: 24px; }
   .category-grid, .preview-grid { grid-template-columns: 1fr; }
+  .image-slideshow { min-height: 240px; }
 }
 </style>

@@ -1,36 +1,98 @@
 <template>
   <main class="page travel-page">
+    <!-- 페이지 헤더: 제목 및 필터 -->
     <section class="page-header">
-      <div>
+      <div class="header-left">
         <p class="page-label">여행 정보</p>
-        <h1>부산 여행 정보를 탐색하세요</h1>
+        <h1>부산 여행 정보</h1>
       </div>
-      <div class="travel-controls">
-        <select v-model="selectedCategory">
-          <option value="all">전체</option>
+      <div class="header-right">
+        <select v-model="selectedCategory" class="control-select">
+          <option value="all">전체 카테고리</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">
             {{ category.label }}
           </option>
         </select>
-        <input v-model="searchKeyword" type="text" placeholder="검색어를 입력하세요" />
+        <input v-model="searchKeyword" type="text" placeholder="검색..." class="control-input" />
       </div>
     </section>
 
-    <section class="place-grid">
-      <article class="place-card" v-for="item in filteredPlaces" :key="item.contentid">
-        <div class="place-image">이미지</div>
-        <div class="place-body">
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.addr1 || '주소 정보 없음' }}</p>
-          <p class="tag">{{ item.contentType }}</p>
+    <!-- 메인 콘텐츠: 지도 + 목록 -->
+    <div class="main-content">
+      <!-- 왼쪽 영역: 지도 -->
+      <div class="map-section">
+        <div id="map" class="map"></div>
+      </div>
+
+      <!-- 오른쪽 영역: 목록 -->
+      <div class="list-section">
+        <div class="list-header">
+          <p class="result-count">검색 결과: {{ filteredPlaces.length }}개</p>
         </div>
-      </article>
-    </section>
+        
+        <div class="places-list">
+          <div 
+            v-if="filteredPlaces.length === 0" 
+            class="no-results"
+          >
+            <p>검색 결과가 없습니다.</p>
+          </div>
+          
+          <article 
+            v-for="item in filteredPlaces" 
+            :key="item.contentid" 
+            class="place-item"
+            :data-contentid="item.contentid"
+          >
+            <!-- 이미지 -->
+            <div class="item-image">
+              <img 
+                v-if="getFirstValidImage(item)"
+                :src="getFirstValidImage(item)" 
+                :alt="item.title"
+                class="place-photo"
+                @error="handleImageError"
+              />
+              <div v-else class="no-image">
+                <span>이미지 없음</span>
+              </div>
+            </div>
+
+            <!-- 정보 -->
+            <div class="item-content">
+              <h3 class="item-title">{{ item.title }}</h3>
+              <p class="item-category">{{ item.contentType }}</p>
+              
+              <div v-if="item.addr1" class="item-address">
+                <span>📍</span>
+                <span>{{ item.addr1 }}</span>
+              </div>
+
+              <div v-if="hasValidCoordinates(item)" class="item-location">
+                <span class="coord-label">위도:</span> {{ parseFloat(item.mapy).toFixed(4) }}<br>
+                <span class="coord-label">경도:</span> {{ parseFloat(item.mapx).toFixed(4) }}
+              </div>
+
+              <div v-if="item.cat1" class="item-classification">
+                <span class="label">분류:</span>
+                <span class="code">{{ item.cat1 }}</span>
+                <span class="code" v-if="item.cat2">{{ item.cat2 }}</span>
+                <span class="code" v-if="item.cat3">{{ item.cat3 }}</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
   </main>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import L from 'leaflet'
+import { useTourData } from '@/composables/useTourData'
+
+const { allItems } = useTourData()
 
 const categories = [
   { id: '12', label: '관광지' },
@@ -39,46 +101,472 @@ const categories = [
   { id: '32', label: '숙박' },
   { id: '38', label: '쇼핑' },
   { id: '28', label: '레포츠' },
-  { id: '39', label: '음식점' },
   { id: '25', label: '여행코스' },
 ]
 
 const searchKeyword = ref('')
 const selectedCategory = ref('all')
+const places = ref(allItems)
+let map = null
+const markers = ref({})
 
-const places = ref([
-  {
-    contentid: '2610457',
-    title: '부산의 가을은 영화로 들썩인다',
-    addr1: '부산 해운대구',
-    contentType: '여행코스',
-    contenttypeid: '25',
-  },
-  {
-    contentid: '2605959',
-    title: '열정, 젊음, 시원함이 있는 밤바다 여행',
-    addr1: '부산 광안리',
-    contentType: '여행코스',
-    contenttypeid: '25',
-  },
-  {
-    contentid: '2037531',
-    title: '지하철 타고 돌아보는 부산 시간여행',
-    addr1: '부산 부산진구',
-    contentType: '여행코스',
-    contenttypeid: '25',
-  },
-])
+// 부산 시청 좌표
+const BUSAN_CENTER = [35.1800, 129.0750]
+const INITIAL_ZOOM = 12
 
 const filteredPlaces = computed(() => {
   return places.value.filter((item) => {
     const categoryMatch = selectedCategory.value === 'all' || item.contenttypeid === selectedCategory.value
     const keyword = searchKeyword.value.trim().toLowerCase()
-    const keywordMatch = !keyword || item.title.toLowerCase().includes(keyword) || (item.addr1 && item.addr1.toLowerCase().includes(keyword))
+    const keywordMatch = !keyword || 
+      item.title.toLowerCase().includes(keyword) || 
+      (item.addr1 && item.addr1.toLowerCase().includes(keyword))
     return categoryMatch && keywordMatch
   })
 })
+
+// 유효한 좌표 확인
+function hasValidCoordinates(item) {
+  if (!item.mapx || !item.mapy) return false
+  const lat = parseFloat(item.mapy)
+  const lng = parseFloat(item.mapx)
+  return lat !== 0 && lng !== 0 && !isNaN(lat) && !isNaN(lng)
+}
+
+// 첫 번째 유효한 이미지 가져오기
+function getFirstValidImage(item) {
+  if (item.firstimage && item.firstimage.trim()) return item.firstimage
+  if (item.firstimage2 && item.firstimage2.trim()) return item.firstimage2
+  return null
+}
+
+// 이미지 로드 오류 처리
+function handleImageError(e) {
+  e.target.style.display = 'none'
+  const parentDiv = e.target.parentElement
+  if (parentDiv) {
+    parentDiv.classList.add('image-failed')
+  }
+}
+
+// 지도 초기화
+function initializeMap() {
+  if (map) return
+  
+  map = L.map('map').setView(BUSAN_CENTER, INITIAL_ZOOM)
+  
+  // OpenStreetMap 타일 레이어
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  }).addTo(map)
+
+  updateMapMarkers()
+}
+
+// 지도 마크 업데이트
+function updateMapMarkers() {
+  if (!map) return
+
+  // 기존 마크 제거
+  Object.values(markers.value).forEach(marker => {
+    map.removeLayer(marker)
+  })
+  markers.value = {}
+
+  // 유효한 좌표를 가진 항목들에 마크 추가
+  const validItems = filteredPlaces.value.filter(item => hasValidCoordinates(item))
+  
+  if (validItems.length === 0) return
+
+  validItems.forEach((item, index) => {
+    const lat = parseFloat(item.mapy)
+    const lng = parseFloat(item.mapx)
+    
+    // 마커 생성
+    const marker = L.marker([lat, lng], {
+      icon: L.icon({
+        iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+      })
+    })
+
+    // 팝업: 제목과 주소
+    let popupContent = `<div class="map-popup"><strong>${item.title}</strong>`
+    if (item.addr1) popupContent += `<br><small>${item.addr1}</small>`
+    popupContent += '</div>'
+    
+    marker.bindPopup(popupContent)
+    
+    // 마크 클릭 시 목록 항목으로 스크롤
+    marker.on('click', () => {
+      const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        element.classList.add('highlight')
+        setTimeout(() => element.classList.remove('highlight'), 2000)
+      }
+    })
+
+    marker.addTo(map)
+    markers.value[item.contentid] = marker
+  })
+
+  // 모든 마크가 보이도록 지도 확대/축소 조정
+  if (validItems.length > 0) {
+    const group = new L.featureGroup(Object.values(markers.value))
+    map.fitBounds(group.getBounds().pad(0.1))
+  }
+}
+
+onMounted(() => {
+  // 지도 초기화는 다음 틱에서 실행 (DOM이 완전히 렌더링된 후)
+  setTimeout(() => {
+    initializeMap()
+  }, 0)
+})
+
+// 카테고리 변경 시 업데이트
+watch(selectedCategory, () => {
+  updateMapMarkers()
+})
+
+// 검색 시 업데이트
+watch(searchKeyword, () => {
+  updateMapMarkers()
+})
+
+// 필터된 항목 변경 시 업데이트
+watch(filteredPlaces, () => {
+  updateMapMarkers()
+}, { deep: true })
 </script>
+
+<style scoped>
+* {
+  box-sizing: border-box;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #f5f5f5;
+  padding: 0;
+}
+
+/* 헤더 */
+.page-header {
+  background: white;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 16px 24px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.header-left h1 {
+  margin: 4px 0 0 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.page-label {
+  margin: 0;
+  color: #ff6b48;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.header-right {
+  display: flex;
+  gap: 12px;
+  justify-self: end;
+  margin-left: auto;
+}
+
+.control-select,
+.control-input {
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.control-select {
+  min-width: 140px;
+  background: white;
+  cursor: pointer;
+}
+
+.control-input {
+  min-width: 180px;
+  background: white;
+}
+
+.control-input::placeholder {
+  color: #999;
+}
+
+/* 메인 콘텐츠 */
+.main-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* 지도 섹션 */
+.map-section {
+  position: relative;
+  background: #eee;
+  border-right: 1px solid #ddd;
+  overflow: hidden;
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+  background: #f0f0f0;
+}
+
+/* 목록 섹션 */
+.list-section {
+  display: flex;
+  flex-direction: column;
+  background: white;
+  overflow: hidden;
+}
+
+.list-header {
+  padding: 16px 16px;
+  border-bottom: 1px solid #eee;
+  flex-shrink: 0;
+  background: #fafafa;
+}
+
+.result-count {
+  margin: 0;
+  font-size: 12px;
+  color: #666;
+  font-weight: 600;
+}
+
+/* 장소 목록 */
+.places-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.no-results {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #999;
+  text-align: center;
+}
+
+.no-results p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* 장소 항목 */
+.place-item {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  background: white;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.place-item:hover {
+  border-color: #ff6b48;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.place-item.highlight {
+  background: #fff9f5;
+  border-color: #ff6b48;
+}
+
+/* 이미지 */
+.item-image {
+  width: 100px;
+  height: 100px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f0f0f0;
+  flex-shrink: 0;
+}
+
+.place-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.no-image {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f0f0;
+  color: #999;
+  font-size: 12px;
+  text-align: center;
+  padding: 4px;
+}
+
+.image-failed .no-image {
+  display: flex;
+}
+
+/* 콘텐츠 */
+.item-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.item-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-category {
+  margin: 0;
+  font-size: 12px;
+  color: #ff6b48;
+  font-weight: 600;
+}
+
+.item-address {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  color: #666;
+  align-items: flex-start;
+}
+
+.item-address span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.item-location {
+  font-size: 11px;
+  color: #999;
+  line-height: 1.4;
+}
+
+.coord-label {
+  font-weight: 600;
+  color: #666;
+}
+
+.item-classification {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.label {
+  font-weight: 600;
+  color: #666;
+}
+
+.code {
+  background: #f5f5f5;
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: #666;
+  font-family: monospace;
+}
+
+/* 맵 팝업 스타일 */
+:global(.map-popup) {
+  font-size: 13px;
+  padding: 4px 0;
+}
+
+:global(.map-popup strong) {
+  display: block;
+  margin-bottom: 4px;
+}
+
+:global(.map-popup small) {
+  color: #666;
+}
+
+/* 반응형 */
+@media (max-width: 1024px) {
+  .main-content {
+    grid-template-columns: 1fr;
+  }
+  
+  .map-section {
+    height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid #ddd;
+  }
+  
+  .page-header {
+    grid-template-columns: 1fr;
+  }
+  
+  .header-right {
+    justify-self: start;
+    margin-left: 0;
+  }
+}
+
+/* 스크롤바 스타일 */
+.places-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.places-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.places-list::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 4px;
+}
+
+.places-list::-webkit-scrollbar-thumb:hover {
+  background: #999;
+}
+</style>
 
 <style scoped>
 .page {
@@ -94,6 +582,8 @@ const filteredPlaces = computed(() => {
   background: var(--surface);
   border-radius: 28px;
   box-shadow: 0 18px 40px rgba(15,23,42,0.06);
+  position: relative;
+  z-index: 2;
 }
 .page-label {
   color: var(--primary);
@@ -114,10 +604,27 @@ const filteredPlaces = computed(() => {
   background: var(--surface-strong);
   color: var(--text);
 }
+
+.map-container {
+  margin-bottom: 28px;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(15,23,42,0.06);
+  position: relative;
+  z-index: 1;
+}
+
+.map {
+  width: 100%;
+  height: 500px;
+}
+
 .place-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
+  position: relative;
+  z-index: 2;
 }
 .place-card {
   border-radius: 28px;
@@ -125,11 +632,73 @@ const filteredPlaces = computed(() => {
   background: var(--surface);
   box-shadow: 0 18px 40px rgba(15,23,42,0.05);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
+  scroll-margin-top: 100px;
 }
 .place-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 24px 50px rgba(15,23,42,0.08);
 }
+
+.place-image-container {
+  position: relative;
+  height: 190px;
+  background: #eff6ff;
+  overflow: hidden;
+}
+
+.image-carousel {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.carousel-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: slideIn 0.5s ease-in-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.carousel-indicators {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.indicator {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+  border: none;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+.indicator.active {
+  background: rgba(255, 255, 255, 1);
+}
+
+.indicator:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
 .place-image {
   height: 190px;
   background: #eff6ff;
@@ -137,6 +706,12 @@ const filteredPlaces = computed(() => {
   place-items: center;
   color: #94a3b8;
 }
+
+.image-placeholder {
+  text-align: center;
+  color: #94a3b8;
+}
+
 .place-body {
   padding: 22px;
 }
@@ -149,6 +724,29 @@ const filteredPlaces = computed(() => {
   color: var(--muted);
   line-height: 1.7;
 }
+
+.address {
+  margin: 8px 0 !important;
+  font-size: 0.95rem;
+}
+
+.category-code {
+  margin: 8px 0 !important;
+  font-size: 0.85rem;
+  color: #94a3b8 !important;
+}
+
+.location-info {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.location-info p {
+  margin: 4px 0 !important;
+  font-size: 0.85rem;
+}
+
 .tag {
   display: inline-flex;
   margin-top: 18px;
@@ -161,8 +759,10 @@ const filteredPlaces = computed(() => {
 @media (max-width: 1024px) {
   .place-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page-header { grid-template-columns: 1fr; }
+  .map { height: 400px; }
 }
 @media (max-width: 680px) {
   .place-grid { grid-template-columns: 1fr; }
+  .map { height: 300px; }
 }
 </style>
