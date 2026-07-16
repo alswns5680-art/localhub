@@ -340,8 +340,10 @@ function deleteComment(commentId) {
 .page { padding: 28px 32px; }
 .page-label { color: var(--primary); font-weight:700 }
 .page-header { display:flex; gap:12px; align-items:center }
-.detail-card { margin-top:18px; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--surface) }
-.detail-grid { display:grid; grid-template-columns: 1fr 320px; gap:20px; align-items:start; padding:22px }
+
+/* 중앙 정렬 및 최대 너비 제한으로 가독성 개선 */
+.detail-card { margin:18px auto; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--surface); max-width:980px; }
+.detail-grid { display:grid; grid-template-columns: 1fr 280px; gap:20px; align-items:start; padding:24px }
 .detail-main { background: var(--surface); padding: 18px; border-radius: 10px }
 .detail-side { display:flex; flex-direction:column; gap:12px }
 .side-card { background:var(--surface); border:1px solid var(--border); padding:14px; border-radius:10px }
@@ -356,13 +358,22 @@ dd { margin:0; font-weight:600 }
 .author-info .author-name { font-weight:700 }
 .meta-row { color:var(--muted); font-size:0.92rem }
 .action-row { display:flex; gap:8px }
-.icon-btn { background:transparent; border:1px solid var(--border); padding:6px 10px; border-radius:8px; cursor:pointer }
+
+/* 아이콘 버튼 스타일 개선 */
+.icon-btn { background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02)); border:1px solid transparent; padding:8px 12px; border-radius:10px; cursor:pointer; display:inline-flex; gap:8px; align-items:center; font-weight:600 }
+.icon-btn:hover { transform:translateY(-1px); box-shadow:0 6px 18px rgba(2,6,23,0.06) }
+
 .post-body { padding-top:14px; padding-bottom:8px }
 .body { white-space:pre-wrap; line-height:1.8 }
+
+/* 버튼 디자인 통일: 기본, primary, secondary */
+.button { padding:10px 14px; border-radius:10px; font-weight:600; border:1px solid transparent; background:transparent; cursor:pointer }
+.button:hover { transform: translateY(-1px) }
+.primary { background:var(--primary); color:#fff; padding:10px 14px; border-radius:10px; box-shadow: 0 8px 24px rgba(59,130,246,0.12); }
+.primary:active { transform: translateY(0) }
+.secondary { background:#fff; color:#334155; border:1px solid var(--border); padding:10px 14px; border-radius:10px }
+
 .actions { display:flex; gap:12px; margin-top:12px }
-.primary { background:var(--primary); color:#fff; padding:10px 14px; border-radius:8px }
-.secondary { background:#fff; color:#334155; border:1px solid var(--border); padding:10px 14px; border-radius:8px }
-.button { padding:10px 14px; border-radius:8px }
 
 .comments-section { margin-top:18px }
 .comments-list { list-style:none; margin:12px 0 0 0; padding:0; display:grid; gap:12px }
@@ -388,9 +399,7 @@ dd { margin:0; font-weight:600 }
 .modal input { width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border); margin-bottom:8px }
 .modal-error { color: #b91c1c; margin-bottom:8px }
 .modal-actions { display:flex; gap:12px; justify-content:flex-end }
-</style>
 
-<style scoped>
 /* Edit card styles */
 .edit-card { background: var(--surface); border:1px solid var(--border); padding:18px; border-radius:12px; box-shadow: 0 10px 30px rgba(2,6,23,0.04); }
 .edit-header { margin-bottom:12px }
@@ -403,7 +412,8 @@ dd { margin:0; font-weight:600 }
 .actions { display:flex; gap:10px; justify-content:flex-end; margin-top:10px }
 .actions .primary { min-width:110px }
 
-@media (max-width:800px) {
+@media (max-width:980px) {
+  .detail-card { margin:18px 16px }
   .detail-grid { grid-template-columns: 1fr }
   .detail-side { order:2 }
   .edit-card { width:100% }
