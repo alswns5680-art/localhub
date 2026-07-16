@@ -65,7 +65,7 @@ function createPost() {
 <style scoped>
 .page { padding: 28px 32px }
 .page-label { color: var(--primary); font-weight:700 }
-.community-form { margin-top:18px; padding:20px; border-radius:12px; background:var(--surface); border:1px solid var(--border) }
+.community-form { margin-top:18px; padding:20px; border-radius:12px; background:var(--surface); border:1px solid var(--border); max-width:820px; margin-left:auto; margin-right:auto; }
 .field { display:grid; gap:12px; margin-bottom:12px }
 .field-row { display:flex; gap:12px; align-items:flex-end }
 .field.small { flex:1 }

@@ -221,15 +221,15 @@ function truncate(text, n = 140) {
 
 <style scoped>
 .page { max-width: 1180px; margin: 0 auto; padding: 36px 32px 56px; }
-.community-hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; padding: 34px 38px; border-radius: 28px; color: #fff; background: linear-gradient(120deg, #263c48 0%, #315462 58%, #ff7958 150%); box-shadow: 0 18px 42px rgba(38, 60, 72, 0.17); }
+.community-hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; padding: 34px 38px; border-radius: 28px; color: #16323d; background: linear-gradient(120deg, #f6fbff 0%, #dff6ff 50%, #fff7ec 100%); box-shadow: 0 18px 42px rgba(22, 50, 61, 0.06); }
 .eyebrow, .section-kicker { margin: 0 0 8px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.13em; }
-.eyebrow { color: #ffb6a3; }
+.eyebrow { color: #ff7a45; }
 .community-hero h1 { margin: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); letter-spacing: -0.045em; }
 .community-hero h1 em { color: #ffc0ad; font-style: normal; }
-.hero-description { max-width: 640px; margin: 13px 0 0; color: rgba(255,255,255,0.76); line-height: 1.65; }
-.hero-stat { display: flex; flex-direction: column; min-width: 130px; padding: 16px 20px; border: 1px solid rgba(255,255,255,0.2); border-radius: 18px; background: rgba(255,255,255,0.11); backdrop-filter: blur(8px); }
-.hero-stat strong { font-size: 1.65rem; line-height: 1; }
-.hero-stat span { margin-top: 7px; color: rgba(255,255,255,0.72); font-size: 0.82rem; }
+.hero-description { max-width: 640px; margin: 13px 0 0; color: rgba(22,50,61,0.78); line-height: 1.65; }
+.hero-stat { display: flex; flex-direction: column; min-width: 130px; padding: 16px 20px; border: 1px solid rgba(22,50,61,0.06); border-radius: 18px; background: rgba(255,255,255,0.75); backdrop-filter: blur(6px); }
+.hero-stat strong { font-size: 1.65rem; line-height: 1; color: #16323d; }
+.hero-stat span { margin-top: 7px; color: rgba(22,50,61,0.72); font-size: 0.82rem; }
 .board-shell { margin-top: 26px; padding: 30px; border: 1px solid #f2e8e3; border-radius: 26px; background: #fff; box-shadow: 0 12px 36px rgba(56, 38, 27, 0.06); }
 .board-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .section-kicker { color: var(--primary); }

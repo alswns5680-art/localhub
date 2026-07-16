@@ -119,6 +119,8 @@ let zoomDebounceTimer = null
 // 부산 시청 좌표
 const BUSAN_CENTER = [35.1795, 129.0756]
 const INITIAL_ZOOM = 13
+// 사용자가 선택했을 때 적용할 목표 줌 (더 가까이 당김)
+const HIGHLIGHT_ZOOM = 15
 
 // 줌 레벨 변경 시 즉시 마커 업데이트되도록 변경
 function debounceUpdateMarkers() {
@@ -156,8 +158,29 @@ function hasValidCoordinates(item) {
   return lat !== 0 && lng !== 0 && !isNaN(lat) && !isNaN(lng)
 }
 
+// 요소를 리스트 컨테이너(있다면) 안에서 중앙으로 스크롤하도록 하는 유틸
+function scrollElementToCenter(element) {
+  if (!element) return
+  const container = element.closest('.places-list')
+  if (container) {
+    const elementTop = element.offsetTop
+    const elementHeight = element.offsetHeight
+    const containerHeight = container.clientHeight
+    const targetScroll = elementTop - (containerHeight / 2) + (elementHeight / 2)
+    container.scrollTo({ top: targetScroll, behavior: 'smooth' })
+    return
+  }
+
+  // 컨테이너가 없으면 뷰포트로 스크롤하되, 상단 헤더에 가려지지 않도록 보정
+  const headerEl = document.querySelector('.page-header')
+  const headerHeight = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 0
+  const rect = element.getBoundingClientRect()
+  const scrollTop = window.pageYOffset + rect.top - headerHeight - 12
+  window.scrollTo({ top: scrollTop, behavior: 'smooth' })
+}
+
 // 목록 항목 클릭 시 해당 마크 강조 표시
-function highlightMarker(item) {
+function highlightMarker(item, shouldScroll = true) {
   if (!hasValidCoordinates(item)) return
 
   const lat = parseFloat(item.mapy)
@@ -165,12 +188,21 @@ function highlightMarker(item) {
 
   if (map) {
     map.invalidateSize()
-    map.setView([lat, lng], 14, { animate: true })
-  }
+    // 목표 줌으로 이동
+    map.setView([lat, lng], HIGHLIGHT_ZOOM, { animate: true })
 
-  if (markers.value[item.contentid]) {
-    // 팝업은 약간 지연을 줘서 패닝이 완료된 뒤 열리도록 함
-    setTimeout(() => markers.value[item.contentid].openPopup(), 250)
+    // 이동(pan/zoom)이 끝난 뒤 팝업을 열도록 하여 팝업이 지도 바깥으로 사라지는 상황을 방지
+    const openPopupAfterMove = () => {
+      if (markers.value[item.contentid]) {
+        markers.value[item.contentid].openPopup()
+      }
+      // 안전을 위해 이벤트 리스너 제거
+      map.off('moveend', openPopupAfterMove)
+    }
+
+    map.once('moveend', openPopupAfterMove)
+    // 타임아웃 안전장치: moveend가 발생하지 않으면 600ms 후 팝업 열기
+    setTimeout(openPopupAfterMove, 600)
   }
 
   const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
@@ -178,16 +210,23 @@ function highlightMarker(item) {
     // 임시 하이라이트 애니메이션
     element.classList.add('highlight')
     setTimeout(() => element.classList.remove('highlight'), 2000)
-    // 선택 상태로 유지하고 스크롤하여 중앙에 표시
+    // 선택 상태로 유지
     selectedPlaceId.value = String(item.contentid)
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
+    // DOM 변화(선택 스타일 적용) 후에 필요하면 리스트 컨테이너 기준으로 중앙에 오도록 스크롤
+    if (shouldScroll) {
+      nextTick(() => {
+        scrollElementToCenter(element)
+      })
+    }
   }
 }
 
 function onPlaceClick(item) {
   if (!item) return
   selectedPlaceId.value = String(item.contentid)
-  highlightMarker(item)
+  // 리스트 클릭에서는 스크롤을 이동시키지 않음
+  highlightMarker(item, false)
 }
 
 // 첫 번째 유효한 이미지 가져오기
@@ -274,7 +313,7 @@ function updateMapMarkers(shouldFitBounds = true) {
       }
       const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
       if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        scrollElementToCenter(element)
         element.classList.add('highlight')
         setTimeout(() => element.classList.remove('highlight'), 2000)
       }
@@ -368,13 +407,15 @@ watch(() => route.query.place, (val) => {
       return
     }
 
-    // 마커를 갱신하고(필터 반영) 마커가 생길 때까지 대기
-    updateMapMarkers(true)
+    // 마커를 갱신하되, 특정 장소를 보여줄 때는 전체 바운드로 fitBounds하지 않음
+    // (fitBounds가 이후의 setView를 덮어써서 줌이 적용되지 않는 경우 방지)
+    updateMapMarkers(false)
 
     const start = Date.now()
     const waitForMarker = () => {
       if (markers.value && markers.value[val]) {
-        highlightMarker(item)
+        // 마커가 준비되면 highlight를 실행 (라우트에서 온 경우는 스크롤 허용)
+        highlightMarker(item, true)
         return
       }
       if (Date.now() - start < 3000) {
@@ -576,7 +617,9 @@ watch(() => route.query.place, (val) => {
 .place-item.selected {
   background: #fff6f0;
   border-color: #ff6b48;
-  box-shadow: 0 6px 18px rgba(255,107,72,0.08);
+  box-shadow: 0 10px 30px rgba(255,107,72,0.10);
+  border-width: 2px;
+  padding: 14px;
 }
 
 @keyframes highlightFade {
