@@ -389,3 +389,23 @@ dd { margin:0; font-weight:600 }
 .modal-error { color: #b91c1c; margin-bottom:8px }
 .modal-actions { display:flex; gap:12px; justify-content:flex-end }
 </style>
+
+<style scoped>
+/* Edit card styles */
+.edit-card { background: var(--surface); border:1px solid var(--border); padding:18px; border-radius:12px; box-shadow: 0 10px 30px rgba(2,6,23,0.04); }
+.edit-header { margin-bottom:12px }
+.edit-header h3 { margin:0; font-size:1.125rem }
+.edit-note { margin:6px 0 0; color:var(--muted); font-size:0.92rem }
+.edit-form .field { margin-bottom:12px; display:flex; flex-direction:column }
+.edit-form label { font-weight:600; margin-bottom:8px; color:var(--muted); font-size:0.95rem }
+.edit-form input, .edit-form textarea { padding:12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-strong); font-size:0.98rem }
+.edit-form textarea { min-height:160px; resize:vertical }
+.actions { display:flex; gap:10px; justify-content:flex-end; margin-top:10px }
+.actions .primary { min-width:110px }
+
+@media (max-width:800px) {
+  .detail-grid { grid-template-columns: 1fr }
+  .detail-side { order:2 }
+  .edit-card { width:100% }
+}
+</style>
