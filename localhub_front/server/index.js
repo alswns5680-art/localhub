@@ -25,6 +25,13 @@ app.post('/api/chat', async (req, res) => {
     return res.status(400).json({ error: 'Invalid request: expected { messages: Array } in JSON body' })
   }
 
+  // Prepend a server-side system prompt unless the client already provided one.
+  const systemPrompt = process.env.CHAT_SYSTEM_PROMPT || '항상 읽기 쉬운 문단(각 문단마다 한 줄을 비워 구분)을 사용하고, 목록·번호·강조를 사용해 가독성 좋게 응답하라.'
+  let messages = req.body.messages
+  if (!messages.length || messages[0].role !== 'system') {
+    messages = [{ role: 'system', content: systemPrompt }, ...messages]
+  }
+
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -34,7 +41,7 @@ app.post('/api/chat', async (req, res) => {
       },
       body: JSON.stringify({
         model: OPENAI_MODEL,
-        messages: req.body.messages,
+        messages,
       }),
     })
 

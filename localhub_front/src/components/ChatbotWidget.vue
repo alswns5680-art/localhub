@@ -11,17 +11,17 @@
         </div>
         <button @click="open = false">닫기</button>
       </header>
-      <div class="chat-history">
-        <div v-for="(message, index) in messages" :key="index" :class="['message', message.role]">
-          <template v-if="message.role === 'assistant'">
-            <img class="msg-avatar" src="/chatbot-avatar.png" alt="bot" />
-            <p>{{ message.content }}</p>
-          </template>
-          <template v-else>
-            <p>{{ message.content }}</p>
-          </template>
-        </div>
-      </div>
+          <div class="chat-history">
+            <div v-for="(message, index) in messages" :key="index" :class="['message', message.role]">
+              <template v-if="message.role === 'assistant'">
+                <img class="msg-avatar" src="/chatbot-avatar.png" alt="bot" />
+                <div class="rendered" v-html="renderMarkdown(message.content)"></div>
+              </template>
+              <template v-else>
+                <p>{{ message.content }}</p>
+              </template>
+            </div>
+          </div>
       <form @submit.prevent="sendMessage">
         <input v-model="inputText" :disabled="loading" type="text" placeholder="부산 여행 정보를 물어보세요" />
         <button type="submit" :disabled="loading">{{ loading ? '전송 중…' : '전송' }}</button>
@@ -33,6 +33,8 @@
 <script setup>
 import { ref } from 'vue'
 import { useTourData } from '@/composables/useTourData'
+import MarkdownIt from 'markdown-it'
+import DOMPurify from 'dompurify'
 
 const open = ref(false)
 const inputText = ref('')
@@ -41,6 +43,13 @@ const { allItems } = useTourData()
 const messages = ref([
   { role: 'assistant', content: '안녕! 나는 갈맹이야 — 부산 여기저기 친절히 알려줄게요.' },
 ])
+
+function renderMarkdown(text) {
+  const raw = String(text || '')
+  const md = new MarkdownIt({ html: true })
+  const html = md.render(raw)
+  return DOMPurify.sanitize(html)
+}
 
 const stopWords = new Set([
   '부산', '추천', '알려줘', '알려주세요', '어디', '가볼', '여행', '관광', '장소', '정보',
@@ -103,7 +112,8 @@ function createSystemMessage(question) {
     content: `너는 LocalHub의 부산 지역 정보 안내 챗봇이다.
 아래 [제공 데이터]에 있는 정보만 사실로 사용해 한국어로 친절하게 답변해라.
 데이터에 없는 운영시간, 가격, 거리, 최신 일정 등은 추측하지 말고 "제공 데이터에서 확인할 수 없습니다"라고 답해라.
-추천 요청에는 장소명, 분류, 주소를 우선 안내해라.
+추천 요청에는 장소명, 분류, 주소를 우선 안내해라. 
+사용자가 읽기 좋게 줄바꿈, 말머리 기호를 적극적으로 사용해서 가독성이 좋게 답변을 작성해라.
 
 [제공 데이터]
 ${JSON.stringify(places)}`,
@@ -236,11 +246,12 @@ async function sendMessage() {
   margin-bottom: 10px;
   max-width: 100%;
 }
-.message > p {
+.message > p, .message > .rendered {
   margin: 0;
   padding: 10px 12px;
   border-radius: 14px;
   word-break: break-word;
+  white-space: pre-wrap;
 }
 .message.user {
   justify-content: flex-end;

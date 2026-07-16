@@ -3,7 +3,7 @@
     <section class="hero-section">
       <div class="hero-content">
         <p class="hero-label">부산 로컬 여행 플랫폼</p>
-        <h1>LocalHub와 함께 부산을 발견하세요</h1>
+        <h1>온나와 함께 부산을 발견하세요</h1>
         <p>여행 정보, 추천 코스, 커뮤니티, AI 챗봇까지 하나로 연결된 관광 가이드.</p>
         <div class="hero-actions">
           <router-link to="/travel" class="button primary">여행 정보 보기</router-link>
