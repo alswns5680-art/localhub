@@ -32,13 +32,83 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useTourData } from '@/composables/useTourData'
 
 const open = ref(false)
 const inputText = ref('')
 const loading = ref(false)
+const { allItems } = useTourData()
 const messages = ref([
   { role: 'assistant', content: '안녕! 나는 갈맹이야 — 부산 여기저기 친절히 알려줄게요.' },
 ])
+
+const stopWords = new Set([
+  '부산', '추천', '알려줘', '알려주세요', '어디', '가볼', '여행', '관광', '장소', '정보',
+  '근처', '있는', '하고', '으로', '에서', '입니다', '해주세요', '해줘', '뭐야', '무엇',
+])
+
+function getKeywords(question) {
+  return [...new Set(
+    (question.toLowerCase().match(/[가-힣a-z0-9]{2,}/g) || [])
+      .filter((word) => !stopWords.has(word)),
+  )]
+}
+
+function summarizePlace(item) {
+  return {
+    이름: item.title || '이름 없음',
+    분류: item.categoryLabel || item.contentType || '기타',
+    주소: item.addr1 || '주소 정보 없음',
+    소개: (item.overview || '소개 정보 없음').replace(/\s+/g, ' ').slice(0, 350),
+  }
+}
+
+function findRelevantPlaces(question) {
+  const keywords = getKeywords(question)
+
+  const scored = allItems
+    .map((item) => {
+      const title = String(item.title || '').toLowerCase()
+      const details = [item.addr1, item.overview, item.categoryLabel, item.contentType]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+
+      const score = keywords.reduce((total, keyword) => {
+        if (title.includes(keyword)) return total + 3
+        if (details.includes(keyword)) return total + 1
+        return total
+      }, 0)
+
+      return { item, score }
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map(({ item }) => summarizePlace(item))
+
+  // '부산 추천'처럼 검색어가 넓은 질문도 기본 관광 정보를 안내할 수 있게 한다.
+  if (scored.length === 0) {
+    return allItems.slice(0, 8).map(summarizePlace)
+  }
+
+  return scored
+}
+
+function createSystemMessage(question) {
+  const places = findRelevantPlaces(question)
+
+  return {
+    role: 'system',
+    content: `너는 LocalHub의 부산 지역 정보 안내 챗봇이다.
+아래 [제공 데이터]에 있는 정보만 사실로 사용해 한국어로 친절하게 답변해라.
+데이터에 없는 운영시간, 가격, 거리, 최신 일정 등은 추측하지 말고 "제공 데이터에서 확인할 수 없습니다"라고 답해라.
+추천 요청에는 장소명, 분류, 주소를 우선 안내해라.
+
+[제공 데이터]
+${JSON.stringify(places)}`,
+  }
+}
 
 async function callOpenAI(msgs) {
   try {
@@ -66,15 +136,19 @@ async function sendMessage() {
   const text = inputText.value.trim()
   if (!text) return
 
-  // push user message
   messages.value.push({ role: 'user', content: text })
-  // show temporary assistant placeholder
-  messages.value.push({ role: 'assistant', content: '갈맹이가 답변 중입니다…' })
   inputText.value = ''
 
+  const requestMessages = [
+    createSystemMessage(text),
+    ...messages.value.map(({ role, content }) => ({ role, content })),
+  ]
+
+  // 응답 대기 문구는 API에 전달하지 않는다.
+  messages.value.push({ role: 'assistant', content: '갈맹이가 답변 중입니다…' })
   loading.value = true
   try {
-    const reply = await callOpenAI(messages.value.map((m) => ({ role: m.role, content: m.content })))
+    const reply = await callOpenAI(requestMessages)
     const lastIdx = messages.value.map((m) => m.role).lastIndexOf('assistant')
     if (lastIdx >= 0) messages.value[lastIdx].content = reply || '답변이 없습니다.'
   } catch (err) {
