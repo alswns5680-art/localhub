@@ -106,7 +106,6 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTourData } from '@/composables/useTourData'
-import { useRouter } from 'vue-router'
 
 const { categoryList, courseItems } = useTourData()
 
@@ -172,7 +171,6 @@ const currentCourse = computed(() => {
 })
 
 const communityPosts = ref([])
-const router = useRouter()
 
 function goDetail(id) {
   if (!id) return
