@@ -11,7 +11,7 @@
         </div>
         <button @click="open = false">닫기</button>
       </header>
-          <div class="chat-history">
+          <div class="chat-history" ref="chatHistoryRef">
             <div v-for="(message, index) in messages" :key="index" :class="['message', message.role]">
               <template v-if="message.role === 'assistant'">
                 <img class="msg-avatar" src="/chatbot-avatar.png" alt="bot" />
@@ -22,6 +22,7 @@
               </template>
             </div>
           </div>
+          <button v-if="!autoScrollEnabled" class="scroll-to-bottom" @click="scrollToBottom(false)">맨 아래로 이동</button>
       <form @submit.prevent="sendMessage">
         <input v-model="inputText" :disabled="loading" type="text" placeholder="부산 여행 정보를 물어보세요" />
         <button type="submit" :disabled="loading">{{ loading ? '전송 중…' : '전송' }}</button>
@@ -31,7 +32,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useTourData } from '@/composables/useTourData'
 import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
@@ -43,6 +44,46 @@ const { allItems } = useTourData()
 const messages = ref([
   { role: 'assistant', content: '안녕! 나는 갈맹이야 — 부산 여기저기 친절히 알려줄게요.' },
 ])
+
+// DOM ref for chat history to enable auto-scroll when messages update
+const chatHistoryRef = ref(null)
+
+// whether auto-scroll is enabled; disabled when user scrolls up to read
+const autoScrollEnabled = ref(true)
+
+function scrollToBottom(smooth = true) {
+  const el = chatHistoryRef.value
+  if (!el) return
+  try {
+    if (smooth && el.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    else el.scrollTop = el.scrollHeight
+  } catch (e) {
+    el.scrollTop = el.scrollHeight
+  }
+}
+
+watch(messages, async () => {
+  await nextTick()
+  if (autoScrollEnabled.value) scrollToBottom(true)
+}, { deep: true })
+
+// detect user's manual scroll to temporarily disable auto-scroll
+let _onScroll = null
+onMounted(() => {
+  const el = chatHistoryRef.value
+  if (!el) return
+  _onScroll = () => {
+    const tolerance = 60
+    const atBottom = el.scrollHeight - (el.scrollTop + el.clientHeight) <= tolerance
+    autoScrollEnabled.value = atBottom
+  }
+  el.addEventListener('scroll', _onScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  const el = chatHistoryRef.value
+  if (el && _onScroll) el.removeEventListener('scroll', _onScroll)
+})
 
 function renderMarkdown(text) {
   const raw = String(text || '')
@@ -253,6 +294,19 @@ async function sendMessage() {
   word-break: break-word;
   white-space: pre-wrap;
 }
+
+.rendered {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.rendered pre, .rendered code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', 'Noto Sans Mono', monospace;
+  background: #f6f7f9;
+  padding: 8px;
+  border-radius: 8px;
+  overflow: auto;
+}
 .message.user {
   justify-content: flex-end;
 }
@@ -291,4 +345,19 @@ form button {
   .chatbot-panel { right: 12px; left: 12px; width: auto; bottom: 84px }
   .chatbot-button { right: 24px; bottom: 16px }
 }
+
+.scroll-to-bottom {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  padding: 8px 10px;
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+  cursor: pointer;
+  font-weight:600;
+}
+.scroll-to-bottom:focus{outline:none}
 </style>
