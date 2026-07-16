@@ -13,14 +13,25 @@
       <div class="hero-image">
         <div class="image-slideshow">
           <div class="slideshow-container">
-            <img 
-              v-if="courseImages.length > 0"
-              :src="courseImages[currentImageIndex]" 
-              :alt="currentCourse?.title || '부산 여행 이미지'"
-              class="slideshow-image"
-            />
-            <div v-else class="image-card-empty">부산 여행 이미지</div>
-          </div>
+              <template v-if="courseImages.length > 0">
+                <img
+                  v-for="(src, idx) in courseImages"
+                  :key="idx"
+                  :src="src"
+                  :alt="(currentCourse && currentCourse.title) || ('부산 여행 이미지 ' + (idx+1))"
+                  :class="['slideshow-image', { active: idx === currentImageIndex }]"
+                  loading="lazy"
+                  aria-hidden="false"
+                />
+                <div class="slideshow-arrow prev" @click="prevImage" role="button" tabindex="0" aria-label="이전 이미지">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z" fill="currentColor"/></svg>
+                </div>
+                <div class="slideshow-arrow next" @click="nextImage" role="button" tabindex="0" aria-label="다음 이미지">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6-6-6z" fill="currentColor"/></svg>
+                </div>
+              </template>
+              <div v-else class="image-card-empty">부산 여행 이미지</div>
+            </div>
           
           <!-- 슬라이드 네비게이터 -->
           <div v-if="courseImages.length > 1" class="slideshow-indicators">
@@ -141,6 +152,42 @@ function samplePopular(count = 6) {
 const currentImageIndex = ref(0)
 let slideTimer = null
 
+function prevImage() {
+  if (!courseImages.value || courseImages.value.length === 0) return
+  currentImageIndex.value = (currentImageIndex.value - 1 + courseImages.value.length) % courseImages.value.length
+  restartTimer()
+}
+
+function nextImage() {
+  if (!courseImages.value || courseImages.value.length === 0) return
+  currentImageIndex.value = (currentImageIndex.value + 1) % courseImages.value.length
+  restartTimer()
+}
+
+function startSlideTimer() {
+  clearSlideTimer()
+  if (courseImages.value && courseImages.value.length > 1) {
+    slideTimer = setInterval(() => {
+      currentImageIndex.value = (currentImageIndex.value + 1) % courseImages.value.length
+    }, 3500)
+  }
+}
+
+function clearSlideTimer() {
+  if (slideTimer) {
+    clearInterval(slideTimer)
+    slideTimer = null
+  }
+}
+
+function restartTimer() {
+  clearSlideTimer()
+  // small delay before restarting for better UX
+  slideTimer = setTimeout(() => {
+    startSlideTimer()
+  }, 800)
+}
+
 // 모든 여행코스 이미지 추출 — 각 장소당 첫 번째 이미지만 사용하고 중복 URL 제거
 const courseImages = computed(() => {
   const images = []
@@ -220,16 +267,12 @@ watch(
   }
 
 onMounted(() => {
-  if (courseImages.value.length > 1) {
-    slideTimer = setInterval(() => {
-      currentImageIndex.value = (currentImageIndex.value + 1) % courseImages.value.length
-    }, 3000)
-  }
+  startSlideTimer()
 })
 
 // 정리
 onUnmounted(() => {
-  if (slideTimer) clearInterval(slideTimer)
+  clearSlideTimer()
 })
 </script>
 
@@ -348,34 +391,98 @@ onUnmounted(() => {
 
 .slideshow-indicators {
   position: absolute;
-  bottom: 16px;
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   gap: 10px;
-  z-index: 10;
+  z-index: 12;
+  pointer-events: auto;
 }
 
 .indicator {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.6);
+  width: 14px;
+  height: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.08);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
   padding: 0;
+  box-shadow: 0 4px 12px rgba(2,6,23,0.08);
 }
 
 .indicator:hover {
-  background: rgba(255, 255, 255, 0.8);
-  transform: scale(1.1);
+  transform: scale(1.18);
+  background: rgba(255,255,255,0.18);
+  box-shadow: 0 8px 22px rgba(2,6,23,0.12);
 }
 
 .indicator.active {
-  background: rgba(255, 255, 255, 1);
-  width: 28px;
-  border-radius: 6px;
+  transform: scale(1.28);
+  background: var(--primary, #2563eb);
+  box-shadow: 0 10px 30px rgba(37,99,235,0.18);
+  border-color: rgba(255,255,255,0.9);
+}
+
+/* 이미지 레이어링 + 크로스페이드 */
+.slideshow-container {
+  position: relative;
+}
+
+.slideshow-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 600ms cubic-bezier(.2,.9,.3,1), transform 700ms cubic-bezier(.2,.9,.3,1);
+  will-change: opacity, transform;
+}
+
+.slideshow-image.active {
+  opacity: 1;
+  transform: scale(1);
+  z-index: 4;
+}
+
+/* 화살표 버튼 */
+.slideshow-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(2,6,23,0.56);
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 12px 30px rgba(2,6,23,0.32);
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 16;
+  user-select: none;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+  backdrop-filter: blur(6px);
+}
+
+.slideshow-arrow svg { width:22px; height:22px; display:block }
+
+.slideshow-arrow.prev { left: 14px }
+.slideshow-arrow.next { right: 14px }
+
+.slideshow-arrow:hover { transform: translateY(-50%) scale(1.06); box-shadow: 0 18px 40px rgba(2,6,23,0.36) }
+.slideshow-arrow:focus { outline: 3px solid rgba(59,130,246,0.18); outline-offset: 2px }
+.slideshow-arrow:active { transform: translateY(-50%) scale(0.98) }
+
+@media (max-width: 880px) {
+  .slideshow-arrow { width: 40px; height: 40px; font-size: 18px }
+  .slideshow-indicators { bottom: 12px }
+  .indicator { width: 12px; height:12px }
 }
 
 .category-grid {
