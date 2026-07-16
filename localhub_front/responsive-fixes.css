@@ -1,0 +1,16 @@
+/* localhub_front 경량 반응형 보강 */
+:root{--mobile-padding:12px}
+*,*::before,*::after{box-sizing:border-box}
+img,video,iframe{max-width:100%;height:auto}
+
+/* 작은 화면에서 제목 크기, 패딩 보정 */
+@media(max-width:768px){
+  .page-header{padding:1rem}
+  h1,.page-title{font-size:clamp(1.25rem,5vw,2rem)}
+}
+
+/* 일반 유틸 */
+.interactive-target{padding:8px 10px}
+
+/* 터치 친화적 버튼 높이 */
+button,a{min-height:44px}
