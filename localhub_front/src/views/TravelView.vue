@@ -7,12 +7,14 @@
         <h1>부산 여행 정보</h1>
       </div>
       <div class="header-right">
-        <select v-model="selectedCategory" class="control-select">
-          <option value="all">전체 카테고리</option>
-          <option v-for="category in categories" :key="category.id" :value="category.id">
-            {{ category.label }}
-          </option>
-        </select>
+        <div class="category-control">
+          <label for="category-select" class="category-label">카테고리 선택</label>
+          <select id="category-select" v-model="selectedCategory" class="control-select">
+            <option v-for="category in categories" :key="category.id" :value="category.id">
+              {{ category.label }}
+            </option>
+          </select>
+        </div>
         <input v-model="searchKeyword" type="text" placeholder="검색..." class="control-input" />
       </div>
     </section>
@@ -27,7 +29,7 @@
       <!-- 오른쪽 영역: 목록 -->
       <div class="list-section">
         <div class="list-header">
-          <p class="result-count" v-if="selectedCategory !== 'all'">
+          <p class="result-count" v-if="selectedCategory">
             검색 결과: {{ filteredPlaces.length }}개
           </p>
           <p class="result-count" v-else style="color: #ff6b48; font-weight: 700;">
@@ -37,7 +39,7 @@
         
         <div class="places-list">
           <div 
-            v-if="selectedCategory === 'all'" 
+            v-if="!selectedCategory" 
             class="no-results"
           >
             <div class="empty-state">
@@ -49,7 +51,7 @@
           </div>
           
           <div 
-            v-if="selectedCategory !== 'all' && filteredPlaces.length === 0" 
+            v-if="selectedCategory && filteredPlaces.length === 0" 
             class="no-results"
           >
             <p>검색 결과가 없습니다.</p>
@@ -58,9 +60,9 @@
           <article 
             v-for="item in filteredPlaces" 
             :key="item.contentid" 
-            class="place-item"
+            :class="['place-item', { selected: String(item.contentid) === String(selectedPlaceId) }]"
             :data-contentid="item.contentid"
-            @click="highlightMarker(item)"
+            @click="onPlaceClick(item)"
           >
             <!-- 이미지 -->
             <div class="item-image">
@@ -96,7 +98,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import L from 'leaflet'
 import { useTourData } from '@/composables/useTourData'
 import { useRoute } from 'vue-router'
@@ -106,7 +108,9 @@ const categories = categoryList
 
 const searchKeyword = ref('')
 const route = useRoute()
-const selectedCategory = ref(route.query.category || 'all')
+// 기본값을 '관광지'(contentTypeId 12)로 설정하여 바로 관광지 목록이 보이도록 함
+const selectedCategory = ref(route.query.category || '12')
+const selectedPlaceId = ref(route.query.place || null)
 const places = ref(allItems)
 let map = null
 const markers = ref({})
@@ -130,12 +134,12 @@ function debounceUpdateMarkers() {
 
 const filteredPlaces = computed(() => {
   // 카테고리가 선택되지 않았으면 빈 배열 반환
-  if (selectedCategory.value === 'all') {
+  if (!selectedCategory.value) {
     return []
   }
   
   return places.value.filter((item) => {
-    const categoryMatch = String(item.contenttypeid) === String(selectedCategory.value)
+    const categoryMatch = String(item.contentTypeId || item.contenttypeid || '') === String(selectedCategory.value)
     const keyword = searchKeyword.value.trim().toLowerCase()
     const keywordMatch = !keyword || 
       item.title.toLowerCase().includes(keyword) || 
@@ -171,9 +175,19 @@ function highlightMarker(item) {
 
   const element = document.querySelector(`[data-contentid="${item.contentid}"]`)
   if (element) {
+    // 임시 하이라이트 애니메이션
     element.classList.add('highlight')
     setTimeout(() => element.classList.remove('highlight'), 2000)
+    // 선택 상태로 유지하고 스크롤하여 중앙에 표시
+    selectedPlaceId.value = String(item.contentid)
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
+}
+
+function onPlaceClick(item) {
+  if (!item) return
+  selectedPlaceId.value = String(item.contentid)
+  highlightMarker(item)
 }
 
 // 첫 번째 유효한 이미지 가져오기
@@ -294,6 +308,27 @@ onMounted(() => {
   }, 0)
 })
 
+// 창 리사이즈 시 지도의 사이즈를 재계산하도록 처리
+let resizeTimer = null
+function handleResize() {
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    if (map) {
+      map.invalidateSize()
+    }
+  }, 120)
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+  // 초기 리사이즈 트리거로 지도 크기 재조정
+  setTimeout(() => handleResize(), 100)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+})
+
 // 카테고리 변경 시 업데이트
 watch(selectedCategory, () => {
   updateMapMarkers()
@@ -311,7 +346,7 @@ watch(filteredPlaces, () => {
 
 // 라우트 쿼리의 category 변경 반영
 watch(() => route.query.category, (val) => {
-  selectedCategory.value = val || 'all'
+  selectedCategory.value = val || ''
 })
 
 // 라우트 쿼리의 place 파라미터가 있으면 해당 장소 표시
@@ -322,6 +357,8 @@ watch(() => route.query.place, (val) => {
 
   // 선택 카테고리 설정(필요시 마커 렌더링을 위한 트리거)
   selectedCategory.value = String(item.contenttypeid || item.contentTypeId || '25')
+  // 선택된 장소 ID 설정
+  selectedPlaceId.value = String(val)
 
   // 시도 함수: map과 마커가 준비될 때까지 재시도하여 highlight 실행
   const tryShow = () => {
@@ -423,13 +460,35 @@ watch(() => route.query.place, (val) => {
   color: #999;
 }
 
+/* 카테고리 선택 레이블 스타일 */
+.category-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-label {
+  font-weight: 800;
+  color: #ff6b48;
+  font-size: 14px;
+  background: rgba(255, 107, 72, 0.06);
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
 /* 메인 콘텐츠 */
 .main-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 0;
   flex: 1;
   overflow: hidden;
+}
+
+/* 좌우 영역이 동일한 높이를 가지도록 설정 */
+.map-section,
+.list-section {
+  flex: 1;
+  min-height: 0; /* 자식 요소의 overflow가 부모 높이를 넘지 않도록 함 */
 }
 
 /* 지도 섹션 */
@@ -512,6 +571,12 @@ watch(() => route.query.place, (val) => {
   background: #fff9f5;
   border-color: #ff6b48;
   animation: highlightFade 2s ease;
+}
+
+.place-item.selected {
+  background: #fff6f0;
+  border-color: #ff6b48;
+  box-shadow: 0 6px 18px rgba(255,107,72,0.08);
 }
 
 @keyframes highlightFade {
@@ -730,7 +795,7 @@ watch(() => route.query.place, (val) => {
 
 .map {
   width: 100%;
-  height: 500px;
+  height: 100%;
 }
 
 .place-grid {
