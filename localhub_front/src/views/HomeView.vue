@@ -36,31 +36,25 @@
       </div>
     </section>
 
-    <section class="category-section">
-      <h2>추천 카테고리</h2>
-      <div class="category-grid">
-        <router-link
-          v-for="category in categories"
-          :key="category.id"
-          :to="{ name: 'Travel', query: { category: category.id } }"
-          class="category-card"
-        >
-          <p>{{ category.label }}</p>
-        </router-link>
-      </div>
-    </section>
+    <!-- 추천 카테고리 섹션 삭제 -->
 
     <section class="preview-section">
       <div class="preview-block">
-        <h3>인기 장소</h3>
+        <div class="section-title">
+          <h3>인기 장소</h3>
+          <span class="title-sub">부산에서 많이 찾는 여행지를 빠르게 확인하세요</span>
+        </div>
       </div>
-      <p style="margin:8px 0 18px 0;color:var(--muted)">부산에서 가장 많이 찾는 여행지를 빠르게 확인하세요.</p>
       <div class="preview-grid">
         <div
           v-for="(item, idx) in shuffledPopular"
           :key="item.contentid"
           class="preview-card animated-card"
           :style="{ animationDelay: (idx * 80) + 'ms' }"
+          @click="handlePopularClick(item)"
+          role="button"
+          tabindex="0"
+          @keydown.enter="handlePopularClick(item)"
         >
           <div class="preview-image" tabindex="0">
             <img
@@ -70,6 +64,7 @@
               loading="lazy"
             />
             <div v-else class="image-placeholder">이미지 없음</div>
+            <span class="image-badge">{{ item.categoryLabel || item.contentType || '기타' }}</span>
           </div>
           <div class="preview-info">
             <h4>{{ item.title }}</h4>
@@ -111,6 +106,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTourData } from '@/composables/useTourData'
+import { useRouter } from 'vue-router'
 
 const { categoryList, courseItems } = useTourData()
 
@@ -121,6 +117,7 @@ const travelCourseCategoryId = computed(() => {
   return String(found?.id || '25')
 })
 const shuffledPopular = ref([])
+const router = useRouter()
 
 function shuffleArray(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -211,6 +208,18 @@ watch(
   },
   { immediate: true }
 )
+
+  // 인기 장소 클릭 시: 선택한 장소를 기억하고 여행 정보 페이지로 이동
+  function handlePopularClick(item) {
+    if (!item || !item.contentid) return
+    router.push({
+      path: '/travel',
+      query: {
+        category: travelCourseCategoryId.value,
+        place: String(item.contentid)
+      }
+    })
+  }
 
 onMounted(() => {
   if (courseImages.value.length > 1) {
@@ -410,9 +419,9 @@ onUnmounted(() => {
   margin: 0;
   color: var(--muted);
 }
-.preview-grid {
+    .preview-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 22px;
   padding-right: 0;
 }
@@ -440,12 +449,45 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   color: #94a3b8;
+  position: relative;
+  overflow: hidden;
 }
 .preview-image img {
   width: 100%;
   height: 180px;
   object-fit: cover;
   display: block;
+}
+
+.image-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: var(--primary);
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.section-title h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  background: linear-gradient(90deg, var(--primary), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.title-sub {
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 .image-placeholder {
   width: 100%;
