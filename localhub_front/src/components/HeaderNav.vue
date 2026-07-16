@@ -76,4 +76,27 @@ nav a.router-link-active {
   background: var(--primary-soft);
   color: var(--primary);
 }
+
+@media (max-width: 640px) {
+  .site-header {
+    gap: 10px;
+    padding: 12px 18px;
+  }
+  .logo-image {
+    width: 82px;
+  }
+  .logo-texts {
+    display: none;
+  }
+  nav {
+    flex: 1;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  nav a {
+    padding: 8px 7px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}
 </style>
