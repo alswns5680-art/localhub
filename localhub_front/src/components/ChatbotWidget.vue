@@ -111,6 +111,7 @@ ${JSON.stringify(places)}`,
 }
 
 async function callOpenAI(msgs) {
+  if (!Array.isArray(msgs)) throw new Error('callOpenAI expects an array of messages')
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',

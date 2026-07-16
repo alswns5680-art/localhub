@@ -7,6 +7,7 @@ dotenv.config({ path: resolve(process.cwd(), '.env.local') })
 const app = express()
 const port = process.env.PORT || 3000
 const OPENAI_KEY = process.env.VITE_OPENAI_KEY || process.env.OPENAI_KEY
+// Default model. Change via env `OPENAI_MODEL` if your project has access to another model.
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-5-mini'
 
 if (!OPENAI_KEY) {
@@ -18,6 +19,10 @@ app.use(express.json())
 app.post('/api/chat', async (req, res) => {
   if (!OPENAI_KEY) {
     return res.status(500).json({ error: 'OpenAI API key is missing on the server.' })
+  }
+  // Validate incoming messages
+  if (!req.body || !Array.isArray(req.body.messages)) {
+    return res.status(400).json({ error: 'Invalid request: expected { messages: Array } in JSON body' })
   }
 
   try {
@@ -33,12 +38,41 @@ app.post('/api/chat', async (req, res) => {
       }),
     })
 
-    const data = await response.json()
+    let data
+    try {
+      data = await response.json()
+    } catch (parseErr) {
+      console.error('Failed to parse OpenAI response as JSON', parseErr)
+      const text = await response.text().catch(() => '')
+      console.error('OpenAI response text:', text)
+      return res.status(502).json({ error: 'Invalid response from OpenAI', status: response.status, text })
+    }
+
+    if (!response.ok) {
+      console.error('OpenAI API returned error', response.status, data)
+      // If model is not available for this project, provide a clearer hint
+      if (data && data.error && data.error.code === 'model_not_found') {
+        return res.status(400).json({
+          error: 'model_not_found',
+          message: 'The configured model is not available for this OpenAI project. Set OPENAI_MODEL to a model your project can access (or remove it to use the default).',
+          original: data,
+        })
+      }
+      return res.status(response.status).json(data)
+    }
+
     res.status(response.status).json(data)
   } catch (error) {
-    console.error('Proxy server error:', error)
-    res.status(500).json({ error: 'OpenAI proxy error', detail: error.message })
+    console.error('Proxy server error:', error && (error.stack || error))
+    // If underlying error is connection refused, include a helpful hint
+    const detail = error && error.message ? error.message : String(error)
+    res.status(500).json({ error: 'OpenAI proxy error', detail })
   }
+})
+
+// Simple health endpoint to verify the proxy server is running and has a key
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, openaiKeyPresent: !!OPENAI_KEY, model: OPENAI_MODEL })
 })
 
 app.listen(port, () => {
